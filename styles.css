@@ -111,6 +111,14 @@ label input,label select,label textarea{font-size:16px;font-weight:450;margin-to
 .badge div{background:var(--g);padding:16px;display:grid;line-height:1.25;height:100%}
 .badge .art{width:52px;margin-bottom:22px}
 .badge strong{font:400 clamp(60px,19vw,84px)/.95 var(--serif);margin-bottom:4px}
+.weeks{grid-column:1/-1;background:var(--g-run);padding:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:6px 16px;align-items:end;line-height:1.25}
+.weeks .art{width:60px;--wash:rgb(255 255 255/.42)}
+.weeks>div:first-child{grid-column:1/-1}
+.weeks strong{display:block;font:400 clamp(60px,19vw,84px)/.95 var(--serif);margin-bottom:4px}
+.weeks p{display:grid;gap:7px}
+.ticks{display:flex;gap:6px}
+.ticks i{flex:1;height:12px;border:1px solid var(--ink);background:rgb(255 255 255/.45)}
+.ticks .on{background:var(--fill)}
 .bar{height:14px;border:1px solid var(--ink);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--across) 0/var(--full) 100%}
 .scores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;text-align:center;font-weight:650;border-top:1px solid var(--ink);padding-top:18px}

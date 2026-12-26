@@ -1,6 +1,6 @@
 // All the sums. No screen code here, so the weekly email can use exactly the same rules.
 import { addDays, diff } from './dates.js';
-import { EXERCISES, SPORTS, defaultWeek } from './plan.js';
+import { EXERCISES, PLAN_START, SPORTS, WEEKLY_GOAL, defaultWeek } from './plan.js';
 import { weekStart } from './dates.js';
 
 export const HABITS = { alcohol: 'Alcohol-free', junk: 'Junk-free' };
@@ -126,6 +126,25 @@ export function cardioProgress(db, from, to) {
   return out;
 }
 
+// ---- full training weeks ----
+// Counts what was done from Sunday to Saturday, so moving days, swapping cardio or adding extras never hurts.
+export function weekProgress(db, ws) {
+  const done = sessionsBetween(db, ws, addDays(ws, 6)).filter(isDone), count = t => Math.min(WEEKLY_GOAL[t], done.filter(s => s.type === t).length);
+  const strength = count('strength'), cardio = count('cardio'), goal = WEEKLY_GOAL.strength + WEEKLY_GOAL.cardio;
+  return { strength, cardio, done: strength + cardio, goal, full: strength + cardio === goal };
+}
+// ws is the latest week to look at. While it is still in progress it can add to the streak but not break it.
+export function weekStreak(db, ws, inProgress) {
+  const now = weekProgress(db, ws), last = inProgress && !now.full ? addDays(ws, -7) : ws;
+  let streak = 0, best = 0, good = 0, total = 0;
+  for (let w = PLAN_START; w <= last; w = addDays(w, 7)) {
+    const full = weekProgress(db, w).full;
+    streak = full ? streak + 1 : 0; best = Math.max(best, streak);
+    if (w <= '2027-12-31') { total++; if (full) good++; }
+  }
+  return { streak, best, good, total, pct: total ? Math.round((good / total) * 100) : null, now };
+}
+
 // ---- weekly update (Sunday to Saturday) ----
 export function weeklyReport(db, ws, today) {
   const end = addDays(ws, 6), asOf = today < end ? today : end;
@@ -141,5 +160,5 @@ export function weeklyReport(db, ws, today) {
   else if (done.length) { headline = 'good work banked'; message = `${done.length} session${done.length > 1 ? 's' : ''} done. Every one of them counts.`; }
   else if (habits.some(h => h.streak > 0)) { headline = 'streaks going strong'; message = 'No training recorded this week, but your healthy days are adding up.'; }
   else { headline = 'a clean page'; message = 'Nothing recorded yet. One session or one healthy day gets things moving.'; }
-  return { ws, end, inProgress: today <= end, headline, message, strength, cardio, planned: list.length, done: done.length, ups, stalled, cardioRows, habits };
+  return { ws, end, inProgress: today <= end, headline, message, strength, cardio, planned: list.length, done: done.length, weeks: weekStreak(db, ws, today <= end), ups, stalled, cardioRows, habits };
 }

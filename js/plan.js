@@ -2,6 +2,7 @@
 import { addDays, diff, weekStart } from './dates.js';
 
 export const PLAN_START = '2027-01-03'; // the first Sunday of 2027
+export const WEEKLY_GOAL = { strength: 3, cardio: 2 }; // what makes a full training week
 export const PLACEHOLDER_RACE = '2027-05-16'; // used until a real race date is set
 
 // fields: which boxes show by default when recording. The rest are one tap away.

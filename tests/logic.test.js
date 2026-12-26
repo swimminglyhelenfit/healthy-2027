@@ -100,6 +100,21 @@ test('weekly report', () => {
   assert.equal(r.headline, 'every session done'); assert.equal(r.strength, 3); assert.equal(r.cardio, 2); assert.equal(r.habits[0].streak, 9); assert.equal(r.habits[0].pct, 100); assert.equal(r.inProgress, false);
   assert.equal(L.weeklyReport(mk(), '2027-02-07', '2027-02-14').done, 0);
 });
+test('full training weeks: streak, extras, gaps and the week in progress', () => {
+  const week = (n, skip = -1) => defaultWeek(addDays('2027-01-03', 7 * n)).filter((_, i) => i !== skip).map(s => ({ ...s, done: true }));
+  const db = mk({ sessions: S(...week(0), ...week(1, 1), ...week(2), ...week(3), ...week(4, 0)) });
+  let r = L.weekStreak(db, '2027-01-31', true);
+  assert.deepEqual([r.streak, r.best, r.good, r.total, r.pct, r.now.done], [2, 2, 3, 4, 75, 4]);
+  assert.equal(L.weekStreak(db, '2027-01-31', false).streak, 0);
+  // an extra cardio does not stand in for a missed strength session, an extra strength does count
+  db.sessions.a = { id: 'a', date: '2027-02-01', type: 'cardio', what: 'stairs', done: true };
+  assert.equal(L.weekStreak(db, '2027-01-31', true).streak, 2);
+  db.sessions.b = { id: 'b', date: '2027-02-06', type: 'strength', what: 2, done: true };
+  assert.equal(L.weekStreak(db, '2027-01-31', true).streak, 3);
+  assert.equal(L.weekStreak(mk(), '2026-12-20', true).pct, null);
+  assert.equal(L.weeklyReport(db, '2027-01-10', '2027-02-06').weeks.streak, 0);
+  assert.equal(L.weeklyReport(db, '2027-01-17', '2027-02-06').weeks.streak, 1);
+});
 test('cardio targets build then taper', () => {
   assert.equal(cardioTarget('run', '2027-01-09').text, '3 km');
   assert.equal(cardioTarget('swim', '2027-05-01').text, '1000 m');
