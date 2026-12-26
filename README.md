@@ -6,6 +6,7 @@ A phone web app for workouts, streaks and weekly updates. No build step: open `i
 - `js/app.js` screens and drag and drop
 - `js/store.js` saving on the device
 - `js/cloud.js` login and cloud saving (Supabase), with the database rules in `supabase/setup.sql`
+- `supabase/src` the Sunday email. After changing it, or the sums in `js/`, run `npm run build:email` and paste `supabase/functions/weekly-email/index.ts` into Supabase
 - `js/art.js` drawings
 
 Start with `npm start`, then open http://localhost:8027. Run the checks with `npm test`.
