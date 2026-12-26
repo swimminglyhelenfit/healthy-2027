@@ -2,6 +2,7 @@ import { addDays, diff, dow, fmt, today, weekStart } from './dates.js';
 import { EXERCISES, PLACEHOLDER_RACE, PLAN_START, SPORTS, SUPERSETS, WEEKLY_GOAL, WORKOUTS, cardioTarget, workoutMinutes } from './plan.js';
 import * as L from './logic.js';
 import * as store from './store.js';
+import * as cloud from './cloud.js';
 import { art, sheet as iconSheet } from './art.js';
 
 const { db, put, putSettings } = store;
@@ -66,7 +67,7 @@ function todayPage() {
   const head = s ? hero(label(s), { top, sub: s.type === 'strength' ? WORKOUTS[s.what].focus : goal.tip, pic: panel(kindOf(s), s.type === 'strength' ? facts(`${workoutMinutes(s.what)} min`, `${WORKOUTS[s.what].items.length} exercises`) : facts(goal.text, "today's target")), after: `<button class="btn wide" data-act="open" data-id="${s.id}">${L.isDone(s) ? 'View workout' : 'Start workout'}</button>` })
     : hero(t < PLAN_START && !next ? 'almost time' : 'rest day', { top, sub: next ? `Next up: ${label(next)} on ${fmt(next.date)}` : 'Nothing planned for the next three weeks', pic: panel(next ? kindOf(next) : 'swim', next ? facts(fmt(next.date, { weekday: 'short', day: 'numeric', month: 'short' }), 'next workout') : ''), after: '<a class="btn wide" href="#calendar">Open calendar</a>' });
   return head + `<section class="pad"><h2>today's check-in</h2><div>${checkin(t)}</div></section>
-    ${list.length > 1 ? `<section class="pad"><h2>also today</h2>${list.filter(x => x !== s).map(x => chip(x)).join('')}</section>` : ''}
+    ${cloudNote()}${list.length > 1 ? `<section class="pad"><h2>also today</h2>${list.filter(x => x !== s).map(x => chip(x)).join('')}</section>` : ''}
     ${days >= 0 ? `<section class="pad"><div class="note row"><div><b>Sprint triathlon</b><div class="small">${db.settings.race ? fmt(race()) : 'Date not set, planning for mid May'}</div></div><div style="text-align:right"><span class="big">${days}</span><div class="small">days to go</div></div></div></section>` : ''}`;
 }
 
@@ -134,9 +135,9 @@ let shotUrl;
 async function showShot(id) {
   const s = L.getSession(db, id), box = $('#shot');
   if (!s?.shot || !box) return;
-  const blob = await store.loadShot(id);
+  const blob = await cloud.getShot(s);
   if (!box.isConnected) return;
-  if (!blob) { box.innerHTML = '<p class="small">The screenshot is not stored on this device.</p>'; return; }
+  if (!blob) { box.innerHTML = '<p class="small">The screenshot could not be loaded. Check your internet and open this workout again.</p>'; return; }
   URL.revokeObjectURL(shotUrl); shotUrl = URL.createObjectURL(blob);
   box.innerHTML = `<img class="shot" src="${shotUrl}" alt="Watch screenshot"><button class="link" data-act="delshot">Remove screenshot</button>`;
 }
@@ -179,10 +180,16 @@ function weeklyPage() {
     <section class="pad"><h2>cardio</h2>${cardio ? `<ul class="list">${cardio}</ul>` : '<p>No cardio recorded this week.</p>'}</section>`;
 }
 
+// ---- cloud saving ----
+const syncText = () => { const { status, last } = cloud.state, at = last ? new Intl.DateTimeFormat('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(last)) : ''; return { waiting: 'Connecting...', saving: 'Saving...', saved: `Everything is saved. Last checked ${at}.`, offline: `No internet. Your entries are safe on this phone and will be saved to the cloud later.`, problem: `Cloud saving had a problem and will try again. Your entries are safe on this phone.${at ? ` Last saved ${at}.` : ''}` }[status] || ''; };
+const signedOut = () => ['out', 'expired'].includes(cloud.state.status);
+const cloudNote = () => (PREVIEW || !signedOut() ? '' : `<section class="pad"><a class="tip" href="#options">${cloud.state.status === 'expired' ? 'You have been signed out. <b>Sign in again</b> to keep saving to the cloud.' : 'Your entries are only on this phone. <b>Turn on cloud saving</b>'}</a></section>`);
+const cloudSection = () => (PREVIEW ? '' : `<section class="pad"><h2>cloud saving</h2>${signedOut() ? `<p class="small">Sign in to keep a private copy of everything you record. What is already on this phone is copied across.</p><form id="login" class="form"><label for="o-email">Email<input id="o-email" type="email" autocomplete="username" required></label><label for="o-password">Password<input id="o-password" type="password" autocomplete="current-password" required></label><p id="login-error" role="alert"></p><button class="btn wide">Sign in</button></form>` : `<p>Signed in as <b>${esc(cloud.state.email)}</b></p><p id="sync" class="small" role="status">${syncText()}</p><div class="row"><button class="link" data-act="syncnow">Save now</button><button class="link" data-act="signout">Sign out</button></div>`}</section>`);
+
 // ---- settings ----
 function optionsPage() {
   const s = db.settings.streakStart || {};
-  return hero('settings', { top: back('today') }) + `<section class="pad"><h2>triathlon</h2><label for="o-race">Race date<input id="o-race" type="date" data-set="race" value="${esc(db.settings.race)}"></label><p class="small">Your cardio targets build towards this date, then ease off for the last two weeks. Until you set it, the app plans for ${fmt(PLACEHOLDER_RACE)}.</p></section>
+  return hero('settings', { top: back('today') }) + cloudSection() + `<section class="pad"><h2>triathlon</h2><label for="o-race">Race date<input id="o-race" type="date" data-set="race" value="${esc(db.settings.race)}"></label><p class="small">Your cardio targets build towards this date, then ease off for the last two weeks. Until you set it, the app plans for ${fmt(PLACEHOLDER_RACE)}.</p></section>
     <section class="pad"><h2>streaks already going</h2><p class="small">If you were on a streak before you started using this app, enter its first day.</p><label for="o-alcohol">First alcohol-free day<input id="o-alcohol" type="date" data-start="alcohol" max="${today()}" value="${esc(s.alcohol?.from)}"></label><label for="o-junk">First junk-free day<input id="o-junk" type="date" data-start="junk" max="${today()}" value="${esc(s.junk?.from)}"></label></section>
     ${PREVIEW ? '' : `<section class="pad"><h2>backup</h2><p class="small">Saves a copy of your workouts, notes and streaks. Screenshots are not included.</p><button class="btn" data-act="export">Save a backup</button><label for="o-import">Restore from a backup (replaces what is here)<input id="o-import" type="file" accept="application/json,.json"></label></section>`}`;
 }
@@ -230,6 +237,8 @@ const ACT = {
   finish: () => { const s = current(); saveSession({ ...s, done: !s.done }); if (s.done) render(); else { location.hash = ui.from || 'today'; toast(`${label(s)} finished. Well done!`); } },
   remove: () => { const s = current(); change(s, { deleted: true }, `${label(s)} removed`); location.hash = 'calendar'; },
   delshot: async () => { const s = current(); await store.deleteShot(s.id); saveSession({ ...s, shot: false }); render(); },
+  syncnow: () => cloud.sync(),
+  signout: () => { cloud.signOut(); render(); toast('Signed out. Your entries stay on this phone.'); },
   export: () => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([JSON.stringify(db)], { type: 'application/json' })), download: `healthy-2027-${today()}.json` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); },
 };
 let dragged = 0;
@@ -259,14 +268,23 @@ view.addEventListener('change', async ev => {
   else if (el.id === 's-shot' && el.files[0]) {
     const id = route();
     try {
-      const kept = await store.saveShot(id, await shrink(el.files[0]));
-      saveSession({ ...L.getSession(db, id), shot: true });
+      const version = Date.now(), kept = await store.saveShot(id, await shrink(el.files[0]), version);
+      saveSession({ ...L.getSession(db, id), shot: version });
       if (route() === id) showShot(id);
       toast(kept ? 'Screenshot saved' : 'Screenshot added, but this browser will not keep it after you close the app');
     } catch { toast('That image could not be read. Please try another.'); }
   } else if (el.id === 'o-import' && el.files[0]) {
     try { const next = JSON.parse(await el.files[0].text()); if (!next?.days || !next.sessions) throw 0; const old = structuredClone(db); store.replaceAll(next); render(); toast('Backup restored', () => store.replaceAll(old)); } catch { toast('That file is not a Healthy 2027 backup.'); }
   }
+});
+
+view.addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const button = $('.btn', ev.target); button.disabled = true; button.textContent = 'Signing in...';
+  const error = await cloud.signIn($('#o-email').value.trim(), $('#o-password').value);
+  if (!error) { if (route() === 'options') render(); toast('Signed in. Cloud saving is on.'); return; }
+  if (!button.isConnected) return;
+  button.disabled = false; button.textContent = 'Sign in'; $('#login-error').textContent = error;
 });
 
 // ---- drag and drop: grab the dots, or press and hold anywhere on a workout ----
@@ -314,4 +332,12 @@ view.addEventListener('contextmenu', e => { if (e.target.closest('.chip')) e.pre
 document.body.insertAdjacentHTML('afterbegin', iconSheet());
 render();
 if (!PREVIEW && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-if (!PREVIEW) navigator.storage?.persist?.();
+if (!PREVIEW) {
+  navigator.storage?.persist?.();
+  let was = signedOut();
+  cloud.listen(
+    () => { const box = $('#sync'); if (box) box.textContent = syncText(); if (signedOut() !== was) { was = signedOut(); if (route() === 'today') render(); } },
+    // new entries from another device: redraw, unless something is being typed or dragged
+    () => { if (!drag && !sheet.open && !document.activeElement?.matches('input,textarea,select')) { const y = scrollY; render(); scrollTo(0, y); } });
+  cloud.start();
+}

@@ -147,3 +147,6 @@ dialog{border:0;border-top:1px solid var(--ink);width:100%;max-width:560px;margi
 dialog::backdrop{background:rgb(74 83 153/.5)}
 dialog .stack{margin-top:12px}
 .preview{padding:8px 20px;font-size:14px;text-align:center}
+.form{display:grid;gap:12px}
+a.tip{display:block}
+.btn:disabled{opacity:.6}

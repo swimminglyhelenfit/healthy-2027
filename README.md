@@ -5,6 +5,7 @@ A phone web app for workouts, streaks and weekly updates. No build step: open `i
 - `js/logic.js` streaks, percentages and weekly update sums
 - `js/app.js` screens and drag and drop
 - `js/store.js` saving on the device
+- `js/cloud.js` login and cloud saving (Supabase), with the database rules in `supabase/setup.sql`
 - `js/art.js` drawings
 
 Start with `npm start`, then open http://localhost:8027. Run the checks with `npm test`.
