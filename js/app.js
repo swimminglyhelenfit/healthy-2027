@@ -2,7 +2,7 @@ import { addDays, diff, dow, fmt, today, weekStart } from './dates.js';
 import { EXERCISES, PLACEHOLDER_RACE, PLAN_START, SPORTS, SUPERSETS, WORKOUTS, cardioTarget, workoutMinutes } from './plan.js';
 import * as L from './logic.js';
 import * as store from './store.js';
-import { art } from './art.js';
+import { art, sheet as iconSheet } from './art.js';
 
 const { db, put, putSettings } = store;
 const $ = (s, el = document) => el.querySelector(s);
@@ -37,12 +37,12 @@ const move = (s, date) => { if (date && date !== s.date) { change(s, { date }, `
 const back = to => `<a class="back" href="#${to}">&larr; Back</a>`;
 const strip = (a, b) => `<div class="strip"><b>H27</b><span>${a}<br>${b}</span></div>`;
 const facts = (a, b) => `<div class="facts"><b>${a}</b><span>${b}</span></div>`;
-const panel = (k, text) => `<div class="panel" style="--g:var(--g-${k})">${text || '<span></span>'}${art(k)}</div>`;
+const panel = (k, text) => `<div class="panel" style="--g:var(--g-${k})">${text || '<span></span>'}${art(k, 'big')}</div>`;
 // title, then a quiet colour panel on the main screens
 const hero = (title, { top = '', sub = '', pic = '', after = '' } = {}) => `<header class="hero">${top}<h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}${pic}${after}</header>`;
 const checkin = date => Object.entries(L.HABITS).map(([h, name]) => {
   const v = L.dayStatus(db, h, date), q = h === 'alcohol' ? 'No alcohol?' : 'No junk food?';
-  return `<div class="check">${art(h)}<div><b>${q}</b><div class="small">${date === today() ? plural(L.streak(db, h, date), 'day') + ' in a row' : name}</div></div><div class="yn" role="group" aria-label="${q}">
+  return `<div class="check" style="--k:var(--${h === 'alcohol' ? 'violet' : 'salmon'})">${art(h)}<div><b>${q}</b><div class="small">${date === today() ? plural(L.streak(db, h, date), 'day') + ' in a row' : name}</div></div><div class="yn" role="group" aria-label="${q}">
     <button data-act="habit" data-h="${h}" data-d="${date}" data-v="1" aria-pressed="${v === true}">Yes</button><button class="no" data-act="habit" data-h="${h}" data-d="${date}" data-v="0" aria-pressed="${v === false}">No</button></div></div>`;
 }).join('');
 const chip = (s, mini) => {
@@ -59,7 +59,7 @@ const chip = (s, mini) => {
 function todayPage() {
   const t = today(), list = L.sessionsBetween(db, t, t), s = list.find(x => !L.isDone(x)) || list[0];
   const next = L.sessionsBetween(db, addDays(t, 1), addDays(t, 21)).find(x => !L.isDone(x));
-  const gear = `<a class="gear" href="#options" aria-label="Settings" style="color:inherit"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></a>`;
+  const gear = `<a class="gear" href="#options" aria-label="Settings" style="color:inherit">${art('options', 'tiny')}</a>`;
   const top = `<div class="row">${strip(fmt(t, { weekday: 'long' }), fmt(t, { day: 'numeric', month: 'long', year: 'numeric' }))}${gear}</div>`;
   const days = diff(t, race());
   const goal = s && s.type === 'cardio' && cardioTarget(s.what, t, race());
@@ -186,14 +186,14 @@ function optionsPage() {
 
 // ---- drawing and moving between screens ----
 const PAGES = { today: todayPage, calendar: calendarPage, streaks: streaksPage, weekly: weeklyPage, options: optionsPage };
-const ICON = { today: '<path d="M4 11l8-7 8 7v9H4z"/>', calendar: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>', streaks: '<path d="M12 3c1 5 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 3-6 1 1 2 2 2 3 1-2 2-5 1-8z"/>', weekly: '<path d="M3 6h18v13H3zM3 7l9 7 9-7"/>' };
+const TABS = ['today', 'calendar', 'streaks', 'weekly'];
 const route = () => location.hash.slice(1) || 'today';
 function render() {
   const r = route(), isSession = /^[sx]-/.test(r), page = isSession ? 'session' : PAGES[r] ? r : 'today';
   view.innerHTML = (PREVIEW ? '<p class="preview">Preview. Entries here are for practice and will not move to the finished app.</p>' : '') + (isSession ? sessionPage(r) : PAGES[page]());
   if (isSession) showShot(r); else if (page !== 'options') ui.from = page;
   const tab = isSession ? ui.from || 'today' : page === 'options' ? 'today' : page;
-  $('#tabs').innerHTML = Object.entries(ICON).map(([k, d]) => `<a href="#${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>${k[0].toUpperCase() + k.slice(1)}</a>`).join('');
+  $('#tabs').innerHTML = TABS.map(k => `<a href="#${k}" ${k === tab ? 'aria-current="page"' : ''}>${art(k, 'tiny')}${k[0].toUpperCase() + k.slice(1)}</a>`).join('');
 }
 addEventListener('hashchange', () => { sheet.close(); render(); scrollTo(0, 0); });
 let drawn = today();
@@ -308,6 +308,7 @@ addEventListener('pointercancel', () => endDrag(false));
 addEventListener('touchmove', e => { if (drag?.ghost) e.preventDefault(); }, { passive: false });
 view.addEventListener('contextmenu', e => { if (e.target.closest('.chip')) e.preventDefault(); });
 
+document.body.insertAdjacentHTML('afterbegin', iconSheet());
 render();
 if (!PREVIEW && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (!PREVIEW) navigator.storage?.persist?.();
