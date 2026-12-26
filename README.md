@@ -1,1 +1,11 @@
-# healthy-2027
+# Healthy 2027
+A phone web app for workouts, streaks and weekly updates. No build step: open `index.html` through a web server.
+
+- `js/plan.js` exercises, the six workouts, weekly layout, cardio targets
+- `js/logic.js` streaks, percentages and weekly update sums
+- `js/app.js` screens and drag and drop
+- `js/store.js` saving on the device
+- `js/art.js` drawings
+
+Start with `npm start`, then open http://localhost:8027. Run the checks with `npm test`.
+Fonts: Gloock, Figtree and Reenie Beanie (SIL Open Font License).
