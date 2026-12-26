@@ -72,7 +72,7 @@ export function defaultWeek(ws) {
 const RANGE = { run: [3, 6, 0.5], swim: [400, 1000, 50], bike: [15, 25, 1] };
 
 export function cardioTarget(sport, date, race) {
-  race ||= PLACEHOLDER_RACE;
+  race = race || PLACEHOLDER_RACE;
   const toRace = diff(date, race);
   if (sport === 'stairs') return { text: '20 to 30 min', tip: 'Climb at a steady pace. Good leg endurance on a day you skip the run or bike.' };
   if (toRace === 0) return { text: '750 m swim, 20 km bike, 5 km run', tip: 'Race day. Start easier than you think you should.' };

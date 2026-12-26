@@ -1,58 +1,48 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { defaultWeek } from '../js/plan.js';
 
-const file = new URL('../supabase/functions/weekly-email/index.ts', import.meta.url);
-const before = readFileSync(file, 'utf8');
+const file = new URL('../supabase/google/weekly-email.gs', import.meta.url), before = readFileSync(file, 'utf8');
 execFileSync('node', [new URL('../supabase/build-email.mjs', import.meta.url).pathname]);
-const built = readFileSync(file, 'utf8');
+const built = readFileSync(file, 'utf8'), code = '12345678-1234-1234-1234-123456789abc'.repeat(2);
+const week = [...defaultWeek('2026-12-27').map(s => ({ kind: 'sessions', id: s.id, data: { ...s, done: true, ...(s.type === 'strength' ? { sets: { squat: [{ weight: 40, reps: 5 }] } } : { duration: '20', distance: s.what === 'swim' ? '400' : '3' }) } })), { kind: 'days', id: '2027-01-01', data: { alcohol: true, junk: false } }, { kind: 'settings', id: 'me', data: { race: '2027-05-16' } }];
 
-const RealDate = Date, realFetch = fetch;
-let handler, mails, log, resendOk, records;
-globalThis.Deno = { env: { get: k => ({ SUPABASE_URL: 'http://db', SUPABASE_SERVICE_ROLE_KEY: 'admin', RESEND_API_KEY: 'mail' })[k] }, serve: h => { handler = h; } };
-const copy = join(mkdtempSync(join(tmpdir(), 'mail-')), 'fn.mjs'); writeFileSync(copy, built); await import(copy);
-const res = (b, status = 200) => new Response(JSON.stringify(b), { status });
-function reset() {
-  mails = []; log = new Set(); resendOk = true;
-  records = [...defaultWeek('2026-12-27').map(s => ({ kind: 'sessions', id: s.id, data: { ...s, done: true, ...(s.type === 'strength' ? { sets: { squat: [{ weight: 40, reps: 5 }] } } : { duration: '20', distance: s.what === 'swim' ? '400' : '3' }) } })), { kind: 'days', id: '2027-01-01', data: { alcohol: true, junk: false } }, { kind: 'settings', id: 'me', data: { race: '2027-05-16' } }];
-  globalThis.fetch = async (url, o = {}) => {
-    const u = String(url);
-    if (u.includes('api.resend')) { if (!resendOk) return res({ m: 'no' }, 500); assert.equal(o.headers.Authorization, 'Bearer mail'); mails.push(JSON.parse(o.body)); return res({}); }
-    assert.equal(o.headers.apikey, 'admin');
-    if (u.includes('weekly_secret_ok')) return res(JSON.parse(o.body).given === 'right');
-    if (u.includes('admin/users')) return res({ users: [{ id: 'u1', email: 'me@example.com' }] });
-    if (u.includes('email_log')) { if (o.method === 'DELETE') { log.clear(); return new Response(null, { status: 204 }); } const w = JSON.parse(o.body).week; if (log.has(w)) return res({}, 409); log.add(w); return new Response(null, { status: 201 }); }
-    if (u.includes('/records')) return res(records);
-    throw new Error('unexpected ' + u);
-  };
+// A stand-in for Google's services. Intl is taken away because Google's version of it is not worth relying on.
+function google(now, { entries = week, paste = code, fails = 0 } = {}) {
+  const g = { mails: [], triggers: [], props: {}, sleeps: 0, now, fails };
+  const FakeDate = class extends Date { constructor(...a) { super(...(a.length ? a : [g.now])); } static now() { return Date.parse(g.now); } };
+  const chain = t => new Proxy({}, { get: (_, k) => (...a) => { if (k === 'create') { g.triggers.push(t); return t; } t[k] = a[0]; return chain(t); } });
+  const ctx = vm.createContext({
+    console: { log() {} }, Intl: undefined,
+    Utilities: { sleep: () => g.sleeps++, formatDate: (d, timeZone) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(+d)) },
+    UrlFetchApp: { fetch: (url, o) => { assert.match(url, /rpc\/weekly_entries$/); if (g.fails-- > 0) return { getResponseCode: () => 500, getContentText: () => 'down' }; assert.equal(JSON.parse(o.payload).code, code); return { getResponseCode: () => 200, getContentText: () => JSON.stringify(entries) }; } },
+    MailApp: { sendEmail: m => g.mails.push(m) }, Session: { getEffectiveUser: () => ({ getEmail: () => 'me@example.com' }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => g.props[k] ?? null, setProperty: (k, v) => { g.props[k] = v; } }) },
+    ScriptApp: { WeekDay: { SUNDAY: 'SUN' }, getProjectTriggers: () => g.triggers.map(t => ({ getHandlerFunction: () => t.name, t })), deleteTrigger: x => { g.triggers = g.triggers.filter(t => t !== x.t); }, newTrigger: name => chain({ name }) },
+  });
+  ctx.Date = FakeDate;
+  vm.runInContext(built.replace('PASTE YOUR PRIVATE CODE HERE', paste), ctx);
+  g.run = f => vm.runInContext(f + '()', ctx);
+  return g;
 }
-async function call(now, { secret = 'right', body = {} } = {}) {
-  globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return RealDate.parse(now); } };
-  try { const r = await handler(new Request('http://fn', { method: 'POST', headers: { 'x-weekly-secret': secret }, body: JSON.stringify(body) })); return [r.status, (await r.json()).message]; } finally { globalThis.Date = RealDate; }
-}
-test.after(() => { globalThis.fetch = realFetch; });
+const clean = m => assert.ok(!/undefined|NaN|null/.test(m.htmlBody + m.subject + m.body));
 
-test('the file to paste is up to date', () => assert.equal(before, built));
-test('strangers cannot trigger it', async () => { reset(); assert.equal((await call('2027-01-02T21:00:00Z', { secret: 'wrong' }))[0], 401); assert.equal(mails.length, 0); });
-test('sends last week once at 8 am Sunday, in summer and winter', async () => {
-  reset();
-  assert.equal((await call('2027-01-02T21:00:05Z'))[1], 'Emails sent: 1');
-  assert.equal((await call('2027-01-02T22:00:05Z'))[1], 'Emails sent: 0');
-  assert.deepEqual([...log], ['2026-12-27']); assert.deepEqual(mails[0].to, ['me@example.com']);
-  assert.match(mails[0].text, /every session done/); assert.match(mails[0].text, /27 Dec to 2 Jan/); assert.match(mails[0].text, /1 week/); assert.match(mails[0].text, /Strength 4/);
-  assert.ok(!/undefined|NaN|null/.test(mails[0].html));
-  assert.match((await call('2027-07-03T21:00:05Z'))[1], /Not Sunday/); // 7 am in winter
-  assert.equal((await call('2027-07-03T22:00:05Z'))[1], 'Emails sent: 1');
+test('the file to paste is up to date and holds no code', () => { assert.equal(before, built); assert.match(built, /^const PRIVATE_CODE = 'PASTE YOUR/); });
+test('Sunday: sends last week, once', () => {
+  const g = google('2027-01-02T21:20:00Z'); g.run('sendWeekly'); g.run('sendWeekly');
+  assert.equal(g.mails.length, 1); const m = g.mails[0]; clean(m);
+  assert.equal(m.to, 'me@example.com'); assert.match(m.body, /27 Dec to 2 Jan/); assert.match(m.body, /every session done/); assert.match(m.body, /Strength 4/); assert.match(m.body, /1 week/);
 });
-test('a failed send is tried again an hour later', async () => {
-  reset(); resendOk = false; assert.equal((await call('2027-01-02T21:00:05Z'))[0], 500);
-  resendOk = true; assert.equal((await call('2027-01-02T22:00:05Z'))[1], 'Emails sent: 1');
+test('a failed send is tried again, then reported', () => {
+  const g = google('2027-01-02T21:20:00Z', { fails: 2 }); g.run('sendWeekly'); assert.equal(g.mails.length, 1); assert.equal(g.sleeps, 2);
+  const h = google('2027-01-02T21:20:00Z', { fails: 9 }); assert.throws(() => h.run('sendWeekly'), /Could not read/); assert.equal(h.props.sent, undefined);
 });
-test('a test email works on any day and with nothing recorded', async () => {
-  reset(); records = []; assert.equal((await call('2026-12-28T03:00:00Z', { body: { test: true } }))[1], 'Emails sent: 1');
-  assert.match(mails[0].subject, /^Test\./); assert.equal(log.size, 0); assert.ok(!/undefined|NaN|null/.test(mails[0].html));
+test('set up sends a test with nothing recorded and leaves one schedule', () => {
+  const g = google('2026-12-27T03:00:00Z', { entries: [] }); g.run('setUp'); g.run('setUp');
+  assert.equal(g.mails.length, 2); clean(g.mails[0]); assert.match(g.mails[0].subject, /^Test\./); assert.equal(g.props.sent, undefined);
+  assert.deepEqual(g.triggers.map(t => ({ ...t })), [{ name: 'sendWeekly', timeBased: undefined, onWeekDay: 'SUN', atHour: 8, inTimezone: 'Australia/Melbourne' }]);
 });
+test('a missing code gives a plain message', () => { const g = google('2026-12-27T03:00:00Z', { paste: 'PASTE YOUR PRIVATE CODE HERE' }); assert.throws(() => g.run('setUp'), /Paste your private code/); assert.equal(g.triggers.length, 0); });

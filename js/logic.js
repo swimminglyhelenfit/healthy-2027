@@ -92,7 +92,7 @@ export function weightChanges(db, from, to) {
     if (before.length && top > prev) { ups.push({ ex, name, from: prev, to: top }); continue; }
     const best = Math.max(prev, top), since = h.find(x => x.top === best).date;
     const weeks = Math.floor(diff(since, to) / 7);
-    if (diff(since, to) >= 21 && h.at(-1).date > since) stalled.push({ ex, name, weight: best, weeks });
+    if (diff(since, to) >= 21 && h.slice(-1)[0].date > since) stalled.push({ ex, name, weight: best, weeks });
   }
   stalled.sort((a, b) => b.weeks - a.weeks);
   return { ups, stalled };

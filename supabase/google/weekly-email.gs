@@ -1,13 +1,18 @@
-// @ts-nocheck
-// Made by supabase/build-email.mjs. Change the files it joins, not this one.
+const PRIVATE_CODE = 'PASTE YOUR PRIVATE CODE HERE';
+
+// Nothing below needs changing. Made by supabase/build-email.mjs from the app's own files.
+// Never put your private code on GitHub.
+
+// These two values only say which project to talk to. They are meant to be public.
+// What protects the data is the login and the rules in supabase/setup.sql.
+const SUPABASE_URL = 'https://xdylipufynvdpoiriyfx.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_jR2LG7-hZPBgWWUkWS83Ng_hq8UE-bQ';
 
 // Dates are plain 'YYYY-MM-DD' strings in Melbourne time, so daylight saving never shifts a day.
 const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const diff = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 const dow = d => new Date(d + 'T00:00:00Z').getUTCDay(); // 0 = Sunday
 const weekStart = d => addDays(d, -dow(d));
-const today = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-const fmt = (d, o = { weekday: 'long', day: 'numeric', month: 'long' }) => new Intl.DateTimeFormat('en-AU', { timeZone: 'UTC', ...o }).format(new Date(d + 'T00:00:00Z'));
 
 // The training plan: exercises, the six workouts, and the default weekly layout.
 
@@ -83,7 +88,7 @@ function defaultWeek(ws) {
 const RANGE = { run: [3, 6, 0.5], swim: [400, 1000, 50], bike: [15, 25, 1] };
 
 function cardioTarget(sport, date, race) {
-  race ||= PLACEHOLDER_RACE;
+  race = race || PLACEHOLDER_RACE;
   const toRace = diff(date, race);
   if (sport === 'stairs') return { text: '20 to 30 min', tip: 'Climb at a steady pace. Good leg endurance on a day you skip the run or bike.' };
   if (toRace === 0) return { text: '750 m swim, 20 km bike, 5 km run', tip: 'Race day. Start easier than you think you should.' };
@@ -196,7 +201,7 @@ function weightChanges(db, from, to) {
     if (before.length && top > prev) { ups.push({ ex, name, from: prev, to: top }); continue; }
     const best = Math.max(prev, top), since = h.find(x => x.top === best).date;
     const weeks = Math.floor(diff(since, to) / 7);
-    if (diff(since, to) >= 21 && h.at(-1).date > since) stalled.push({ ex, name, weight: best, weeks });
+    if (diff(since, to) >= 21 && h.slice(-1)[0].date > since) stalled.push({ ex, name, weight: best, weeks });
   }
   stalled.sort((a, b) => b.weeks - a.weeks);
   return { ups, stalled };
@@ -299,51 +304,38 @@ function weeklyEmail(db, ws, today) {
   return { subject: `Your week: ${r.headline}`, html, text: plain };
 }
 
-// Runs in Supabase. The schedule in email.sql calls it on Sunday mornings.
+// Runs in the owner's own Google account (script.google.com). It reads the entries, then sends the email to that same account.
+const today = () => Utilities.formatDate(new Date(), 'Australia/Melbourne', 'yyyy-MM-dd');
+const fmt = (d, o) => {
+  const t = new Date(d + 'T00:00:00Z'), day = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][t.getUTCDay()], month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][t.getUTCMonth()];
+  return o.weekday === 'short' ? day.slice(0, 3) : o.weekday ? day : `${t.getUTCDate()} ${month}`;
+};
 
-
-
-const env = k => Deno.env.get(k);
-const adminKey = () => { try { const k = JSON.parse(env('SUPABASE_SECRET_KEYS')).default; if (k) return k; } catch { /* older projects */ } return env('SUPABASE_SERVICE_ROLE_KEY'); };
-async function admin(path, options = {}) {
-  const key = adminKey();
-  return fetch(env('SUPABASE_URL') + path, { ...options, headers: { apikey: key, ...(key.startsWith('sb_') ? {} : { Authorization: `Bearer ${key}` }), 'Content-Type': 'application/json', ...options.headers } });
-}
-async function must(r, what) { if (!r.ok) throw new Error(`${what}: ${r.status} ${(await r.text()).slice(0, 300)}`); return r; }
-
-async function recordsFor(user) {
+function readEntries() {
+  if (!/^[0-9a-f-]{72}$/.test(PRIVATE_CODE.trim())) throw new Error('Paste your private code between the quotes on the PRIVATE_CODE line, save, and run again.');
+  const r = UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/rpc/weekly_entries', { method: 'post', contentType: 'application/json', headers: { apikey: SUPABASE_KEY }, payload: JSON.stringify({ code: PRIVATE_CODE.trim() }), muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('Could not read your entries: ' + r.getContentText().slice(0, 300));
   const db = { days: {}, sessions: {}, notes: {}, settings: {} };
-  for (let offset = 0; ; offset += 500) {
-    const list = await (await must(await admin(`/rest/v1/records?select=kind,id,data&user_id=eq.${user}&kind=neq.notes&order=kind,id&limit=500&offset=${offset}`), 'Reading records')).json();
-    for (const r of list) { if (r.kind === 'settings') db.settings = r.data; else db[r.kind][r.id] = r.data; }
-    if (list.length < 500) return db;
+  for (const e of JSON.parse(r.getContentText())) { if (e.kind === 'settings') db.settings = e.data; else db[e.kind][e.id] = e.data; }
+  return db;
+}
+function send(ws, test) {
+  const m = weeklyEmail(readEntries(), ws, today());
+  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: (test ? 'Test. ' : '') + m.subject, body: m.text, htmlBody: m.html, name: 'Healthy 2027' });
+}
+// The schedule runs this every Sunday between 8 and 9 am.
+function sendWeekly() {
+  const day = today(), ws = addDays(weekStart(day), -7), sent = PropertiesService.getScriptProperties();
+  if (sent.getProperty('sent') === ws) return;
+  for (let tries = 1; ; tries++) {
+    try { send(ws, false); break; } catch (e) { if (tries === 3) throw e; Utilities.sleep(60000); }
   }
+  sent.setProperty('sent', ws);
 }
-
-async function handle(req) {
-  const reply = (status, message) => { console.log(message); return new Response(JSON.stringify({ message }), { status, headers: { 'Content-Type': 'application/json' } }); };
-  try {
-    const given = req.headers.get('x-weekly-secret');
-    if (!given || (await (await must(await admin('/rest/v1/rpc/weekly_secret_ok', { method: 'POST', body: JSON.stringify({ given }) }), 'Checking the caller')).json()) !== true) return reply(401, 'Not allowed');
-    if (!env('RESEND_API_KEY')) return reply(500, 'The RESEND_API_KEY secret is missing');
-    const { test = false } = await req.json().catch(() => ({})), day = today();
-    const hour = +new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Melbourne', hour: 'numeric', hourCycle: 'h23' }).format(new Date());
-    if (!test && (weekStart(day) !== day || hour < 8)) return reply(200, 'Not Sunday morning in Melbourne yet');
-    const ws = test ? weekStart(day) : addDays(day, -7), { users } = await (await must(await admin('/auth/v1/admin/users'), 'Finding the login')).json();
-    let sent = 0;
-    for (const user of users) {
-      const { subject, html, text } = weeklyEmail(await recordsFor(user.id), ws, day), mark = `/rest/v1/email_log`;
-      if (!test) { // written down first, so the later retries on the same morning never send a second copy
-        const r = await admin(mark, { method: 'POST', body: JSON.stringify({ user_id: user.id, week: ws }) });
-        if (r.status === 409) continue;
-        await must(r, 'Writing the log');
-      }
-      try {
-        await must(await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: 'Healthy 2027 <onboarding@resend.dev>', to: [user.email], subject: test ? `Test. ${subject}` : subject, html, text }) }), 'Sending the email');
-        sent++;
-      } catch (e) { if (!test) await admin(`${mark}?user_id=eq.${user.id}&week=eq.${ws}`, { method: 'DELETE' }); throw e; }
-    }
-    return reply(200, `Emails sent: ${sent}`);
-  } catch (e) { return reply(500, e.message); }
+// Run this once. It sends a test email, then sets the Sunday schedule. Running it again is safe.
+function setUp() {
+  send(weekStart(today()), true);
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'sendWeekly').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('sendWeekly').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(8).inTimezone('Australia/Melbourne').create();
+  console.log('Done. A test email is on its way, and the Sunday email is scheduled.');
 }
-Deno.serve(handle);
