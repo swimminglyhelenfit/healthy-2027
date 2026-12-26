@@ -2,7 +2,7 @@ import { addDays, diff, dow, fmt, today, weekStart } from './dates.js';
 import { EXERCISES, PLACEHOLDER_RACE, PLAN_START, SPORTS, SUPERSETS, WORKOUTS, cardioTarget, workoutMinutes } from './plan.js';
 import * as L from './logic.js';
 import * as store from './store.js';
-import { KINDS, STYLES, art as draw, sticker, torn } from './art.js';
+import { art } from './art.js';
 
 const { db, put, putSettings } = store;
 const $ = (s, el = document) => el.querySelector(s);
@@ -34,14 +34,12 @@ function change(s, patch, message) {
 const move = (s, date) => { if (date && date !== s.date) { change(s, { date }, `${label(s)} moved to ${fmt(date, { weekday: 'long', day: 'numeric', month: 'short' })}`); render(); } };
 
 // ---- shared pieces ----
-const art = k => draw(k, db.settings.icons);
-const PRINT = { strength: 'dark', swim: 'rose', run: 'mid', bike: 'rose', stairs: 'salmon' };
 const back = to => `<a class="back" href="#${to}">&larr; Back</a>`;
 const strip = (a, b) => `<div class="strip"><b>H27</b><span>${a}<br>${b}</span></div>`;
-const ticket = (a, b) => `<div class="ticket"><b>${a}</b><span>${b}</span></div>`;
-const print = (k, tag) => `<div class="print" style="--c:var(--${PRINT[k]});--k:var(--${COLOUR[k]})"><div>${art(k)}</div><i class="tape"></i>${tag || ''}</div>`;
-// title, then a taped print on the main screens or a small loose sticker on the others
-const hero = (title, { top = '', sub = '', pic = '', side = '', after = '' } = {}) => `<header class="hero">${top}<div class="title"><h1>${title}</h1>${side ? `<span class="side" style="--k:var(--rose)">${art(side)}</span>` : ''}</div>${sub ? `<p>${sub}</p>` : ''}${pic}${after}</header>`;
+const facts = (a, b) => `<div class="facts"><b>${a}</b><span>${b}</span></div>`;
+const panel = (k, text) => `<div class="panel" style="--g:var(--g-${k})">${text || '<span></span>'}${art(k)}</div>`;
+// title, then a quiet colour panel on the main screens
+const hero = (title, { top = '', sub = '', pic = '', after = '' } = {}) => `<header class="hero">${top}<h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}${pic}${after}</header>`;
 const checkin = date => Object.entries(L.HABITS).map(([h, name]) => {
   const v = L.dayStatus(db, h, date), q = h === 'alcohol' ? 'No alcohol?' : 'No junk food?';
   return `<div class="check">${art(h)}<div><b>${q}</b><div class="small">${date === today() ? plural(L.streak(db, h, date), 'day') + ' in a row' : name}</div></div><div class="yn" role="group" aria-label="${q}">
@@ -54,7 +52,7 @@ const chip = (s, mini) => {
   const result = s.type === 'strength' ? { free: 'Free weights', cable: 'Cables' }[WORKOUTS[s.what].kit] : s.distance ? `${esc(s.distance)} ${SPORTS[s.what].unit}` : s.duration ? `${esc(s.duration)} min` : '';
   const at = `data-act="open" data-id="${s.id}" style="--k:var(--${COLOUR[k]})"`;
   if (mini) return `<button class="chip ${done ? 'done' : ''}" ${at} aria-label="${label(s)}${done ? ', done' : ''}">${pic}</button>`;
-  return `<button class="chip ${done ? 'done' : ''}" ${at}>${pic}<span><b>${label(s)}</b><span class="small">${done ? result : sub}</span></span>${done ? '<span class="stamp">Done</span>' : ''}<span class="grip" aria-hidden="true"><svg width="14" height="22" fill="currentColor"><circle cx="3" cy="4" r="2"/><circle cx="11" cy="4" r="2"/><circle cx="3" cy="11" r="2"/><circle cx="11" cy="11" r="2"/><circle cx="3" cy="18" r="2"/><circle cx="11" cy="18" r="2"/></svg></span></button>`;
+  return `<button class="chip ${done ? 'done' : ''}" ${at}>${pic}<span><b>${label(s)}</b><span class="small">${done ? result : sub}</span></span>${done ? '<span class="tag">Done</span>' : ''}<span class="grip" aria-hidden="true"><svg width="14" height="22" fill="currentColor"><circle cx="3" cy="4" r="2"/><circle cx="11" cy="4" r="2"/><circle cx="3" cy="11" r="2"/><circle cx="11" cy="11" r="2"/><circle cx="3" cy="18" r="2"/><circle cx="11" cy="18" r="2"/></svg></span></button>`;
 };
 
 // ---- today ----
@@ -65,8 +63,8 @@ function todayPage() {
   const top = `<div class="row">${strip(fmt(t, { weekday: 'long' }), fmt(t, { day: 'numeric', month: 'long', year: 'numeric' }))}${gear}</div>`;
   const days = diff(t, race());
   const goal = s && s.type === 'cardio' && cardioTarget(s.what, t, race());
-  const head = s ? hero(label(s), { top, sub: s.type === 'strength' ? WORKOUTS[s.what].focus : goal.tip, pic: print(kindOf(s), s.type === 'strength' ? ticket(`${workoutMinutes(s.what)} min`, `${WORKOUTS[s.what].items.length} exercises`) : ticket(goal.text, "today's target")), after: `<button class="btn wide" data-act="open" data-id="${s.id}">${L.isDone(s) ? 'View workout' : 'Start workout'}</button>` })
-    : hero(t < PLAN_START && !next ? 'almost time' : 'rest day', { top, sub: next ? `Next up: ${label(next)} on ${fmt(next.date)}` : 'Nothing planned for the next three weeks', pic: print(next ? kindOf(next) : 'swim', next ? ticket(fmt(next.date, { weekday: 'short', day: 'numeric', month: 'short' }), 'next workout') : ''), after: '<a class="btn wide" href="#calendar">Open calendar</a>' });
+  const head = s ? hero(label(s), { top, sub: s.type === 'strength' ? WORKOUTS[s.what].focus : goal.tip, pic: panel(kindOf(s), s.type === 'strength' ? facts(`${workoutMinutes(s.what)} min`, `${WORKOUTS[s.what].items.length} exercises`) : facts(goal.text, "today's target")), after: `<button class="btn wide" data-act="open" data-id="${s.id}">${L.isDone(s) ? 'View workout' : 'Start workout'}</button>` })
+    : hero(t < PLAN_START && !next ? 'almost time' : 'rest day', { top, sub: next ? `Next up: ${label(next)} on ${fmt(next.date)}` : 'Nothing planned for the next three weeks', pic: panel(next ? kindOf(next) : 'swim', next ? facts(fmt(next.date, { weekday: 'short', day: 'numeric', month: 'short' }), 'next workout') : ''), after: '<a class="btn wide" href="#calendar">Open calendar</a>' });
   return head + `<section class="pad"><h2>today's check-in</h2><div>${checkin(t)}</div></section>
     ${list.length > 1 ? `<section class="pad"><h2>also today</h2>${list.filter(x => x !== s).map(x => chip(x)).join('')}</section>` : ''}
     ${days >= 0 ? `<section class="pad"><div class="note row"><div><b>Sprint triathlon</b><div class="small">${db.settings.race ? fmt(race()) : 'Date not set, planning for mid May'}</div></div><div style="text-align:right"><span class="big">${days}</span><div class="small">days to go</div></div></div></section>` : ''}`;
@@ -86,7 +84,7 @@ function calendarPage() {
     title = fmt(first, { month: 'long', year: 'numeric' });
     body = `<div class="month">${[...'SMTWTFS'].map(x => `<b class="small">${x}</b>`).join('')}${Array.from({ length: diff(from, to) + 1 }, (_, i) => addDays(from, i)).map(d => `<div class="cell ${d.slice(0, 7) !== first.slice(0, 7) ? 'out' : ''} ${d === t ? 'is-today' : ''}" data-date="${d}"><button class="n" data-act="week" data-d="${d}" aria-label="Open the week of ${fmt(d)}">${+d.slice(8)}</button>${all.filter(s => s.date === d).map(s => chip(s, true)).join('')}</div>`).join('')}</div><p class="small">Drag a picture to another day, or tap a date to see that week. Solid colour means done.</p>`;
   }
-  return hero('calendar', { side: 'run' }) + `<section class="pad"><div class="seg"><button data-act="cal" data-v="week" aria-pressed="${week}">Week</button><button data-act="cal" data-v="month" aria-pressed="${!week}">Month</button></div>
+  return hero('calendar') + `<section class="pad"><div class="seg"><button data-act="cal" data-v="week" aria-pressed="${week}">Week</button><button data-act="cal" data-v="month" aria-pressed="${!week}">Month</button></div>
     <div class="row"><h2>${title}</h2><div class="arrows" style="white-space:nowrap"><button data-act="step" data-v="-1" aria-label="Earlier">&larr;</button><button data-act="step" data-v="1" aria-label="Later">&rarr;</button></div></div>${body}</section>`;
 }
 
@@ -110,7 +108,7 @@ function exerciseBlock(s, [ex, n, target, each]) {
 function blocks(s) {
   const items = WORKOUTS[s.what].items, out = [];
   for (let i = 0; i < items.length; i++) {
-    if (SUPERSETS.some(([a, b]) => a === items[i][0] && b === items[i + 1]?.[0])) { out.push(`<div class="super"><div class="super-top"><span class="stamp">Superset</span><p>Do one set of each back to back, then rest 2 min. Stay on the same machine.</p></div>${exerciseBlock(s, items[i])}${exerciseBlock(s, items[++i])}</div>`); } else out.push(exerciseBlock(s, items[i]));
+    if (SUPERSETS.some(([a, b]) => a === items[i][0] && b === items[i + 1]?.[0])) { out.push(`<div class="super"><div class="super-top"><span class="tag">Superset</span><p>Do one set of each back to back, then rest 2 min. Stay on the same machine.</p></div>${exerciseBlock(s, items[i])}${exerciseBlock(s, items[++i])}</div>`); } else out.push(exerciseBlock(s, items[i]));
   }
   return out.join('');
 }
@@ -118,7 +116,7 @@ function sessionPage(id) {
   const s = L.getSession(db, id);
   if (!s || s.deleted) return hero('not found') + '<section class="pad"><p>This workout is no longer on your calendar.</p><a class="btn" href="#calendar">Open calendar</a></section>';
   const k = kindOf(s), strong = s.type === 'strength', goal = !strong && cardioTarget(s.what, s.date, race());
-  const head = hero(label(s), { top: back(ui.from || 'today'), sub: strong ? WORKOUTS[s.what].focus : '', pic: print(k, strong ? ticket(`${workoutMinutes(s.what)} min`, `${WORKOUTS[s.what].items.length} exercises`) : ticket(goal.text, 'target')) });
+  const head = hero(label(s), { top: back(ui.from || 'today'), sub: strong ? WORKOUTS[s.what].focus : '', pic: panel(k, strong ? facts(`${workoutMinutes(s.what)} min`, `${WORKOUTS[s.what].items.length} exercises`) : facts(goal.text, 'target')) });
   const date = `<label for="s-date">Day<input type="date" id="s-date" data-date-for="${s.id}" value="${s.date}" required></label>`;
   let body;
   if (strong) body = `${date}<p class="small">About ${workoutMinutes(s.what)} min, with a 5 min warm-up and 2 min rest between sets. Everything saves as you type.</p>${blocks(s)}`;
@@ -153,8 +151,8 @@ async function shrink(file) { // keeps screenshots readable but small
 function streaksPage() {
   const t = today(), first = ui.habitMonth + '-01', end = addDays(addDays(first, 32).slice(0, 7) + '-01', -1);
   const K = { alcohol: 'orange', junk: 'violet' };
-  const badges = Object.entries(L.HABITS).map(([h, name]) => { const n = L.streak(db, h, t); return `<div class="badge">${sticker(K[h])}<div><strong>${n}</strong><span>${n === 1 ? 'day' : 'days'}</span><span>${name.toLowerCase()}</span></div><span class="corner" style="--k:var(--rose)">${art(h)}</span></div>`; }).join('');
-  const bars = Object.entries(L.HABITS).map(([h, name]) => { const y = L.yearShare(db, h, t); return `<div style="--k:var(--${K[h]})"><div class="row"><b>${name}</b><span class="big">${y.pct === null ? '-' : y.pct + '%'}</span></div><div class="bar"><i style="width:${y.pct || 0}%"></i></div><p class="small">${y.pct === null ? 'Counting starts on 1 January 2027' : `${y.good} of ${plural(y.elapsed, 'day')}${y.blank ? `, ${y.blank} not filled in` : ''}`}. Longest streak: ${plural(L.bestStreak(db, h, t), 'day')}.</p></div>`; }).join('');
+  const badges = Object.entries(L.HABITS).map(([h, name]) => { const n = L.streak(db, h, t); return `<div class="badge"><div style="--g:var(--g-${h === 'alcohol' ? 'strength' : 'bike'})">${art(h)}<strong>${n}</strong><span>${n === 1 ? 'day' : 'days'}</span><span>${name.toLowerCase()}</span></div></div>`; }).join('');
+  const bars = Object.entries(L.HABITS).map(([h, name]) => { const y = L.yearShare(db, h, t); return `<div style="--k:var(--${K[h]})"><div class="row"><b>${name}</b><span class="big">${y.pct === null ? '-' : y.pct + '%'}</span></div><div class="bar"><i style="width:${y.pct || 0}%;--full:${y.pct ? 10000 / y.pct : 100}%"></i></div><p class="small">${y.pct === null ? 'Counting starts on 1 January 2027' : `${y.good} of ${plural(y.elapsed, 'day')}${y.blank ? `, ${y.blank} not filled in` : ''}`}. Longest streak: ${plural(L.bestStreak(db, h, t), 'day')}.</p></div>`; }).join('');
   const cells = Array(dow(first)).fill('<span></span>').concat(Array.from({ length: diff(first, end) + 1 }, (_, i) => addDays(first, i)).map(d => `<button class="cell habit ${d === t ? 'is-today' : ''}" data-act="habitday" data-d="${d}" ${d > t ? 'disabled style="opacity:.45"' : ''} aria-pressed="${d === ui.habitDay}" aria-label="${fmt(d)}"><span class="n">${+d.slice(8)}</span><span class="marks">${Object.keys(K).map(h => { const v = L.dayStatus(db, h, d); return `<i class="${v === true ? 'y' : v === false ? 'f' : ''}" style="--k:var(--${K[h]})"></i>`; }).join('')}</span></button>`)).join('');
   return hero('streaks') + `<div class="badges">${badges}</div><section class="pad"><h2>2027 so far</h2>${bars}</section>
     <section class="pad"><div class="row"><h2>${fmt(first, { month: 'long', year: 'numeric' })}</h2><div class="arrows" style="white-space:nowrap"><button data-act="hmonth" data-v="-1" aria-label="Earlier month">&larr;</button><button data-act="hmonth" data-v="1" aria-label="Later month">&rarr;</button></div></div>
@@ -181,8 +179,7 @@ function weeklyPage() {
 // ---- settings ----
 function optionsPage() {
   const s = db.settings.streakStart || {};
-  return hero('settings', { top: back('today') }) + `<section class="pad"><h2>icon style</h2><div class="styles">${Object.entries(STYLES).map(([id, [name, about]]) => `<button data-act="icons" data-v="${id}" aria-pressed="${id === (db.settings.icons || 'cutout')}"><b>${name}</b><span class="small">${about}</span><span class="set7">${KINDS.map(k => `<span style="--k:var(--${COLOUR[k] || 'orange'})">${draw(k, id)}</span>`).join('')}</span></button>`).join('')}</div></section>
-    <section class="pad"><h2>triathlon</h2><label for="o-race">Race date<input id="o-race" type="date" data-set="race" value="${esc(db.settings.race)}"></label><p class="small">Your cardio targets build towards this date, then ease off for the last two weeks. Until you set it, the app plans for ${fmt(PLACEHOLDER_RACE)}.</p></section>
+  return hero('settings', { top: back('today') }) + `<section class="pad"><h2>triathlon</h2><label for="o-race">Race date<input id="o-race" type="date" data-set="race" value="${esc(db.settings.race)}"></label><p class="small">Your cardio targets build towards this date, then ease off for the last two weeks. Until you set it, the app plans for ${fmt(PLACEHOLDER_RACE)}.</p></section>
     <section class="pad"><h2>streaks already going</h2><p class="small">If you were on a streak before you started using this app, enter its first day.</p><label for="o-alcohol">First alcohol-free day<input id="o-alcohol" type="date" data-start="alcohol" max="${today()}" value="${esc(s.alcohol?.from)}"></label><label for="o-junk">First junk-free day<input id="o-junk" type="date" data-start="junk" max="${today()}" value="${esc(s.junk?.from)}"></label></section>
     ${PREVIEW ? '' : `<section class="pad"><h2>backup</h2><p class="small">Saves a copy of your workouts, notes and streaks. Screenshots are not included.</p><button class="btn" data-act="export">Save a backup</button><label for="o-import">Restore from a backup (replaces what is here)<input id="o-import" type="file" accept="application/json,.json"></label></section>`}`;
 }
@@ -193,7 +190,7 @@ const ICON = { today: '<path d="M4 11l8-7 8 7v9H4z"/>', calendar: '<path d="M4 6
 const route = () => location.hash.slice(1) || 'today';
 function render() {
   const r = route(), isSession = /^[sx]-/.test(r), page = isSession ? 'session' : PAGES[r] ? r : 'today';
-  view.innerHTML = (PREVIEW ? '<p class="preview">Preview. Entries here are for practice and will not move to the finished app. <a href="#options">Try the icon styles</a></p>' : '') + (isSession ? sessionPage(r) : PAGES[page]());
+  view.innerHTML = (PREVIEW ? '<p class="preview">Preview. Entries here are for practice and will not move to the finished app.</p>' : '') + (isSession ? sessionPage(r) : PAGES[page]());
   if (isSession) showShot(r); else if (page !== 'options') ui.from = page;
   const tab = isSession ? ui.from || 'today' : page === 'options' ? 'today' : page;
   $('#tabs').innerHTML = Object.entries(ICON).map(([k, d]) => `<a href="#${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>${k[0].toUpperCase() + k.slice(1)}</a>`).join('');
@@ -207,7 +204,6 @@ const current = () => { const s = structuredClone(L.getSession(db, route())); s.
 function redrawExercise(ex) { const s = current(); $('#ex-' + ex).outerHTML = exerciseBlock(s, WORKOUTS[s.what].items.find(i => i[0] === ex)); }
 
 const ACT = {
-  icons: e => { putSettings({ icons: e.v }); render(); toast(`${STYLES[e.v][0]} are now used across the app`); },
   open: e => { location.hash = e.id; },
   habit: e => { const old = db.days[e.d] || {}, v = e.v === '1'; put('days', e.d, { ...old, [e.h]: old[e.h] === v ? null : v }); render(); },
   cal: e => { ui.cal = e.v; render(); },
@@ -312,7 +308,6 @@ addEventListener('pointercancel', () => endDrag(false));
 addEventListener('touchmove', e => { if (drag?.ghost) e.preventDefault(); }, { passive: false });
 view.addEventListener('contextmenu', e => { if (e.target.closest('.chip')) e.preventDefault(); });
 
-for (const [n, seed] of [['--torn', 71], ['--torn2', 1234]]) document.documentElement.style.setProperty(n, torn(seed));
 render();
 if (!PREVIEW && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (!PREVIEW) navigator.storage?.persist?.();
