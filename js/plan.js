@@ -32,17 +32,20 @@ export const EXERCISES = {
 // [exercise, sets, target, note]. A plain number target means reps.
 export const WORKOUTS = {
   1: { focus: 'Free weights: squat', kit: 'free', items: [['squat', 4, 5], ['dbbench', 3, 8], ['calf', 3, 12], ['plank', 2, '45 sec']] },
-  2: { focus: 'Cables and machines', kit: 'cable', items: [['latpull', 3, 10], ['row', 3, 10, 'each side'], ['fly', 2, 12], ['pallof', 2, 10, 'each side'], ['abduction', 3, 15]] },
+  2: { focus: 'Cables and machines', kit: 'cable', items: [['latpull', 3, 10], ['row', 3, 10, 'each side'], ['fly', 2, 12], ['pallof', 2, 10, 'each side'], ['abduction', 3, 15], ['adduction', 3, 15]] },
   3: { focus: 'Free weights: deadlift', kit: 'free', items: [['deadlift', 4, 5], ['hkpress', 3, 8, 'each side'], ['lunge', 3, 10, 'each side'], ['oblique', 2, 12, 'each side']] },
   4: { focus: 'Free weights: press', kit: 'free', items: [['pushpress', 4, 5], ['squat', 3, 8], ['triceps', 3, 12], ['carry', 3, '40 m']] },
-  5: { focus: 'Cables and machines', kit: 'cable', items: [['latpull', 3, 8], ['row', 3, 8, 'each side'], ['facepull', 2, 15], ['adduction', 3, 15], ['kneeraise', 2, 12]] },
+  5: { focus: 'Cables and machines', kit: 'cable', items: [['latpull', 3, 8], ['row', 3, 8, 'each side'], ['facepull', 2, 15], ['kneeraise', 2, 12], ['abduction', 3, 15], ['adduction', 3, 15]] },
   6: { focus: 'Free weights: hips', kit: 'free', items: [['deadlift', 3, 6], ['dbbench', 3, 6], ['hipthrust', 3, 10], ['plank', 2, '60 sec']] },
 };
+
+// Pairs done back to back on one machine, with the rest after the second. Always list them next to each other.
+export const SUPERSETS = [['abduction', 'adduction']];
 
 // Estimated minutes: 5 to warm up, 2 of rest between sets, plus the lifting itself.
 export function workoutMinutes(n) {
   let sets = 0, secs = 0;
-  for (const [, count, target, each] of WORKOUTS[n].items) { sets += count; secs += count * (/sec/.test(target) ? parseInt(target) : each ? 75 : 45); }
+  for (const [ex, count, target, each] of WORKOUTS[n].items) { if (!SUPERSETS.some(p => p[1] === ex)) sets += count; secs += count * (/sec/.test(target) ? parseInt(target) : each ? 75 : 45); }
   return Math.round(5 + (sets - 1) * 2 + secs / 60);
 }
 
@@ -70,7 +73,7 @@ const RANGE = { run: [3, 6, 0.5], swim: [400, 1000, 50], bike: [15, 25, 1] };
 export function cardioTarget(sport, date, race) {
   race ||= PLACEHOLDER_RACE;
   const toRace = diff(date, race);
-  if (sport === 'stairs') return { text: '20 to 30 min at a steady climb', tip: 'Good leg endurance on a day you skip the run or bike.' };
+  if (sport === 'stairs') return { text: '20 to 30 min', tip: 'Climb at a steady pace. Good leg endurance on a day you skip the run or bike.' };
   if (toRace === 0) return { text: '750 m swim, 20 km bike, 5 km run', tip: 'Race day. Start easier than you think you should.' };
   const [lo, hi, step] = RANGE[sport];
   let p = Math.min(1, Math.max(0, diff(PLAN_START, date) / Math.max(1, diff(PLAN_START, race) - 14)));

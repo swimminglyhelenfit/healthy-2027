@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../js/logic.js';
 import { addDays, today, weekStart, fmt } from '../js/dates.js';
-import { WORKOUTS, EXERCISES, defaultWeek, cardioTarget, SPORTS, workoutMinutes } from '../js/plan.js';
+import { WORKOUTS, EXERCISES, defaultWeek, cardioTarget, SPORTS, workoutMinutes, SUPERSETS } from '../js/plan.js';
 
 const mk = (o = {}) => ({ days: {}, sessions: {}, notes: {}, settings: {}, ...o });
 const days = (from, n, v) => Object.fromEntries(Array.from({ length: n }, (_, i) => [addDays(from, i), v]));
@@ -30,6 +30,15 @@ test('every workout fits 30 to 45 minutes and keeps to one kind of equipment', (
     const m = workoutMinutes(n); assert.ok(m >= 30 && m <= 45, `${n}: ${m}`);
     for (const [ex] of WORKOUTS[n].items) assert.equal(cable.includes(ex), WORKOUTS[n].kit === 'cable', ex);
   }
+});
+test('hip abduction and adduction are always a back to back pair', () => {
+  let seen = 0;
+  for (const { items } of Object.values(WORKOUTS)) for (const [a, b] of SUPERSETS) {
+    const i = items.findIndex(x => x[0] === a), j = items.findIndex(x => x[0] === b);
+    if (i < 0 && j < 0) continue;
+    assert.equal(j, i + 1); assert.equal(items[i][1], items[j][1]); seen++;
+  }
+  assert.equal(seen, 2);
 });
 test('each week is 3 strength + 2 cardio and repeats fortnightly', () => {
   const w = n => defaultWeek(addDays('2027-01-03', 7 * n));

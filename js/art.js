@@ -1,40 +1,66 @@
-// Original block-print drawings. a = main ink, b = carved lines.
-const svg = (box, body, a, b) => `<svg class="art" viewBox="${box}" aria-hidden="true" style="--a:var(--${a});--b:var(--${b})">${body}</svg>`;
-const mirror = s => s + `<g transform="matrix(-1 0 0 1 200 0)">${s}</g>`;
-const line = (d, w = 4) => `<path d="${d}" fill="none" stroke="var(--b)" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const ink = (d, w = 9) => `<path d="${d}" fill="none" stroke="var(--a)" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const fill = d => `<path d="${d}" fill="var(--a)"/>`;
-const dot = (x, y, r = 3) => `<circle cx="${x}" cy="${y}" r="${r}" fill="var(--b)"/>`;
+// Original drawings on a 120 x 120 grid. Each part is a filled shape, or a thick line when it has a width (w).
+// c: a = main colour, b = second colour, n = ink. Four styles draw from these parts.
+const ring = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+const box = (x, y, w, h, r) => `M${x + r} ${y}h${w - 2 * r}q${r} 0 ${r} ${r}v${h - 2 * r}q0 ${r} ${-r} ${r}h${2 * r - w}q${-r} 0 ${-r} ${-r}v${2 * r - h}q0 ${-r} ${r} ${-r}Z`;
 
-const daisy = (x, y, r) => `<g transform="translate(${x} ${y})">${Array.from({ length: 10 }, (_, i) => `<g transform="rotate(${i * 36})"><path d="M0 -8C-13 -${r * .55} -9 -${r} 0 -${r}C9 -${r} 13 -${r * .55} 0 -8Z" fill="var(--a)"/><path d="M0 -${r * .42}V-${r * .74}" stroke="var(--b)" stroke-width="2.4" stroke-linecap="round"/></g>`).join('')}<circle r="9" fill="var(--b)"/><circle r="4" fill="var(--a)"/></g>`;
-
-const crab = mirror(ink('M62 88C44 86 34 92 24 106M62 98C46 100 38 108 32 122M68 107C56 112 50 120 48 134', 8) + ink('M66 74C50 72 42 64 40 52', 11)
-  + fill('M42 58C20 56 10 38 20 12C24 22 30 26 38 27C40 18 46 10 56 6C68 26 64 52 42 58Z') + line('M38 28C39 34 38 38 35 42', 3) + line('M26 36C28 42 32 46 37 48', 3) + ink('M88 56V40', 6) + `<circle cx="88" cy="36" r="7" fill="var(--a)"/>` + dot(88, 35, 3))
-  + fill('M100 52C138 52 152 70 146 90C140 112 120 120 100 120C80 120 60 112 54 90C48 70 62 52 100 52Z')
-  + line('M66 74C76 62 90 61 100 61C110 61 124 62 134 74') + line('M84 104C94 110 106 110 116 104') + [[78, 82], [92, 76], [108, 76], [122, 82], [86, 92], [100, 88], [114, 92]].map(([x, y]) => dot(x, y)).join('');
-
-const fish = fill('M14 74C40 34 104 24 146 66L186 38C180 62 180 86 188 110L146 84C104 124 44 114 14 74Z') + fill('M74 42C84 22 104 16 122 20C114 30 114 38 118 48Z') + fill('M84 108C90 122 102 128 116 126C110 118 110 112 112 104Z')
-  + line('M52 48C62 64 62 86 52 102') + dot(36, 68, 6) + `<circle cx="36" cy="68" r="2.6" fill="var(--a)"/>`
-  + [[72, 58], [72, 76], [72, 94], [90, 50], [90, 67], [90, 85], [90, 102], [108, 58], [108, 76], [108, 94], [125, 67], [125, 84]].map(([x, y]) => line(`M${x} ${y - 7}C${x + 9} ${y - 5} ${x + 9} ${y + 5} ${x} ${y + 7}`, 3)).join('') + line('M156 68L174 56M158 76H176M156 82L174 94', 3);
-
-const goose = fill('M14 60C20 50 32 48 40 54C58 68 78 66 96 66C124 64 150 74 188 92C160 100 122 108 92 98C66 92 52 82 36 70C30 66 26 64 14 60Z')
-  + fill('M84 72C82 44 96 18 130 4C130 14 134 20 142 24C134 28 134 34 138 40C128 44 128 52 130 58C122 62 118 70 118 78Z') + fill('M92 90C90 108 98 126 118 136C118 126 122 120 130 116C124 112 124 104 128 96Z')
-  + line('M97 66C98 48 106 32 120 20M107 68C108 54 114 44 124 36M114 72C116 64 119 58 124 53', 3) + line('M146 84L170 91M138 92L160 95', 3) + dot(30, 56, 2.6) + line('M102 98C102 108 106 118 112 124', 3);
-
-const bike = daisy(48, 92, 42) + daisy(152, 92, 42) + ink('M48 92L78 48H132L152 92M78 48L98 92L132 48M98 92H48', 6) + ink('M72 36H88M78 48L76 36M132 48L128 30C136 26 142 26 146 30', 6) + `<circle cx="98" cy="92" r="9" fill="var(--a)"/>` + dot(98, 92, 3.5);
-
-const frog = fill('M10 138V120H62V102H114V84H166V66H194V138Z') + line('M20 129H184M72 111H184M124 93H184M174 75H184', 3)
-  + ink('M62 64C44 60 40 76 56 80C44 86 36 90 26 104M26 104L14 102M26 104L20 112', 9) + ink('M98 58C108 66 118 66 130 72M130 72L142 68M130 72L140 78', 8)
-  + fill('M52 66C54 46 76 30 104 20C112 8 124 10 126 20C140 22 146 32 142 42C134 54 116 54 106 62C90 76 60 86 52 66Z') + dot(118, 19, 4.5) + `<circle cx="119" cy="19" r="2" fill="var(--a)"/>` + line('M138 40C130 42 124 41 118 37', 3) + line('M66 66C74 54 86 46 98 42', 3) + dot(80, 68, 2.6) + dot(92, 60, 2.6);
-
-const lemon = `<circle cx="70" cy="70" r="60" fill="var(--a)"/><circle cx="70" cy="70" r="50" fill="var(--b)"/>` + Array.from({ length: 8 }, (_, i) => `<path transform="rotate(${i * 45} 70 70)" d="M70 64L55 31C62 24 78 24 85 31Z" fill="var(--a)" stroke="var(--a)" stroke-width="4" stroke-linejoin="round"/>`).join('') + Array.from({ length: 8 }, (_, i) => `<path transform="rotate(${i * 45} 70 70)" d="M70 46V36" stroke="var(--b)" stroke-width="3" stroke-linecap="round"/>`).join('');
-
-const pear = fill('M70 26C84 26 88 42 92 56C98 72 116 80 114 104C112 126 92 134 70 134C48 134 28 126 26 104C24 80 42 72 48 56C52 42 56 26 70 26Z') + ink('M70 28C70 18 72 12 78 6', 6) + fill('M76 22C84 8 104 6 118 12C110 26 92 32 76 22Z') + line('M84 20C92 16 100 14 108 14', 2.5) + line('M70 52V120M70 74C60 72 54 78 50 86M70 74C80 72 86 78 90 86M70 94C58 92 50 98 46 106M70 94C82 92 90 98 94 106', 4);
-
-export const art = {
-  strength: (a = 'orange', b = 'white') => svg('0 0 200 140', crab, a, b), swim: (a = 'mid', b = 'white') => svg('0 10 200 130', fish, a, b),
-  run: (a = 'salmon', b = 'white') => svg('0 0 200 140', goose, a, b), bike: (a = 'violet', b = 'white') => svg('0 10 200 130', bike, a, b),
-  stairs: (a = 'dark', b = 'white') => svg('0 0 200 140', frog, a, b), alcohol: (a = 'orange', b = 'white') => svg('0 0 140 140', lemon, a, b), junk: (a = 'salmon', b = 'white') => svg('0 0 140 140', pear, a, b),
+const OBJECTS = {
+  strength: { turn: -24, a: 'orange', b: 'dark', parts: [{ d: box(34, 54, 52, 12, 3), c: 'n' }, { d: box(21, 32, 17, 56, 6), c: 'a' }, { d: box(82, 32, 17, 56, 6), c: 'a' }, { d: box(8, 42, 13, 36, 5), c: 'b' }, { d: box(99, 42, 13, 36, 5), c: 'b' }], lines: 'M27 40V72M88 40V72M48 57V63M56 57V63M64 57V63M72 57V63' },
+  swim: { a: 'dark', b: 'orange', parts: [{ d: 'M13 48C24 14 96 14 107 48', w: 8, c: 'n' }, { d: 'M52 52H68', w: 8, c: 'n' }, { d: 'M8 54C8 38 24 34 38 36C52 38 57 46 55 58C53 72 40 80 28 78C14 76 8 68 8 54Z', c: 'a' }, { d: 'M112 54C112 38 96 34 82 36C68 38 63 46 65 58C67 72 80 80 92 78C106 76 112 68 112 54Z', c: 'a' }, { d: 'M17 55C17 46 27 43 36 45C45 47 48 51 46 58C44 66 37 70 29 69C20 67 17 63 17 55Z', c: 'b' }, { d: 'M103 55C103 46 93 43 84 45C75 47 72 51 74 58C76 66 83 70 91 69C100 67 103 63 103 55Z', c: 'b' }, { d: 'M14 100C22 90 30 90 38 100S54 110 62 100S78 90 86 100S102 110 108 100', w: 6, c: 'a' }], lines: 'M25 60L35 50M83 60L93 50' },
+  run: { turn: -8, a: 'salmon', b: 'violet', parts: [{ d: 'M12 38C20 46 34 46 42 32L52 28C60 46 74 56 94 61C107 64 113 72 113 84H11C9 68 9 52 12 38Z', c: 'a' }, { d: 'M9 82H114C115 94 109 99 100 99H22C12 99 9 93 9 82Z', c: 'b' }, { d: 'M12 62C24 58 32 66 34 82H11Z', c: 'n' }], lines: 'M52 48L62 40M59 56L69 47M68 62L77 53M44 80C54 68 62 68 78 74M24 91H98' },
+  bike: { a: 'dark', b: 'orange', parts: [{ d: ring(27, 78, 21), w: 7, c: 'a', open: 1 }, { d: ring(93, 78, 21), w: 7, c: 'a', open: 1 }, { d: 'M27 78L46 46H80L93 78M43 38L58 78L80 46M58 78H27M80 46L76 30', w: 7, c: 'b', open: 1 }, { d: 'M34 36H52M72 30H86C92 30 92 38 86 38', w: 7, c: 'n', open: 1 }, { d: ring(58, 78, 7), c: 'n' }], lines: '' },
+  stairs: { a: 'violet', b: 'orange', parts: [{ d: 'M8 108V86H33V66H58V46H83V26H112V108Z', c: 'a' }, { d: 'M8 78H33V88H8ZM33 58H58V68H33ZM58 38H83V48H58ZM83 18H112V28H83Z', c: 'b' }, { d: 'M15 66V48L66 8M40 48V29', w: 6, c: 'n', open: 1 }], lines: 'M18 98H102M43 82H102M68 62H102' },
+  alcohol: { a: 'rose', b: 'orange', parts: [{ d: 'M68 60L80 10H96', w: 7, c: 'n', open: 1 }, { d: 'M32 34H92L84 110H40Z', c: 'a' }, { d: 'M37 54H87L82 104H42Z', c: 'b' }, { d: ring(36, 32, 19), c: 'b' }, { d: ring(36, 32, 13), c: 'p' }], lines: 'M54 68L66 64L70 76L58 80ZM64 88L74 85L76 95L66 97Z', ink: 'M36 21V43M25 32H47M28 24L44 40M44 24L28 40' },
+  junk: { a: 'salmon', b: 'mid', parts: [{ d: 'M60 40C60 28 56 20 50 13', w: 7, c: 'n', open: 1 }, { d: 'M60 38C44 24 15 32 15 64C15 93 40 114 60 104C80 114 105 93 105 64C105 32 76 24 60 38Z', c: 'a' }, { d: 'M63 29C65 11 82 5 98 9C96 25 80 34 63 29Z', c: 'b' }], lines: 'M27 62C27 52 32 45 40 43M72 25C79 21 85 17 91 13' },
 };
-// A round badge with scalloped edges.
-export const badge = colour => { const n = 14, r = 80, k = 2 * r * Math.sin(Math.PI / n) / 2; let d = ''; for (let i = 0; i <= n; i++) { const t = i / n * 2 * Math.PI, p = `${(100 + r * Math.sin(t)).toFixed(1)} ${(100 - r * Math.cos(t)).toFixed(1)}`; d += i ? `A${k.toFixed(1)} ${k.toFixed(1)} 0 0 1 ${p}` : `M${p}`; } return `<svg class="scallop" viewBox="0 0 200 200" aria-hidden="true"><path d="${d}Z" fill="var(--${colour})"/></svg>`; };
+const PEOPLE = {
+  strength: [{ d: 'M8 18H112', w: 5, c: 'b' }, { d: 'M20 5V31M100 5V31', w: 10, c: 'b' }, { d: ring(60, 35, 10), c: 'n' }, { d: 'M60 58V80M60 56L41 45L38 20M60 56L79 45L82 20M60 80L42 92V110M60 80L78 92V110', w: 12, c: 'n' }],
+  swim: [{ d: 'M8 88q13-13 26 0t26 0t26 0t26 0M8 106q13-13 26 0t26 0t26 0t26 0', w: 7, c: 'b' }, { d: ring(88, 54, 11), c: 'n' }, { d: 'M70 62L22 72M70 62L60 34L88 26', w: 12, c: 'n' }],
+  run: [{ d: 'M12 112H108M6 34H30M2 50H22', w: 6, c: 'b' }, { d: ring(76, 17, 11), c: 'n' }, { d: 'M68 38L56 66M68 40L84 54L100 46M68 40L48 42L38 58M56 66L78 76L74 100M56 66L46 88L20 86', w: 12, c: 'n' }],
+  bike: [{ d: ring(26, 88, 20) + ring(96, 88, 20) + 'M26 88L46 66H84L96 88M46 66L58 92L84 66M84 66L88 54H98', w: 5, c: 'b' }, { d: ring(80, 17, 11), c: 'n' }, { d: 'M68 36L42 54M68 38L76 54L92 54M42 54L68 66L60 92', w: 12, c: 'n' }],
+  stairs: [{ d: 'M4 114V98H38V82H72V66H116V114Z', c: 'b' }, { d: ring(66, 13, 11), c: 'n' }, { d: 'M58 32L50 54M58 34L76 44L88 36M58 34L40 38L34 52M50 54L78 46L80 60M50 54L56 76', w: 12, c: 'n' }],
+};
+const SHAPES = {
+  strength: ['orange', 'M8 24H50A10 10 0 0 0 70 24H112V96H70A10 10 0 0 0 50 96H8Z', 'M15 31H105V89H15Z', .68, 60, 60],
+  swim: ['mid', 'M60 16C94 16 118 34 118 60S94 104 60 104S2 86 2 60S26 16 60 16Z', 'M60 23C89 23 111 38 111 60S89 97 60 97S9 82 9 60S31 23 60 23Z', .7, 60, 58],
+  run: ['salmon', '', ring(60, 60, 42), .64, 60, 60],
+  bike: ['violet', ring(60, 60, 54), ring(60, 60, 47), .72, 60, 53],
+  stairs: ['rose', 'M60 5C65 5 68 8 71 13L115 94C120 104 115 111 105 111H15C5 111 0 104 5 94L49 13C52 8 55 5 60 5Z', 'M60 17L105 98C107 102 105 104 102 104H18C15 104 13 102 15 98Z', .52, 60, 72],
+  alcohol: ['orange', 'M60 2L77 36L115 42L88 69L94 107L60 90L26 107L32 69L5 42L43 36Z', 'M60 17L72 42L100 46L80 66L84 94L60 81L36 94L40 66L20 46L48 42Z', .46, 61, 61],
+  junk: ['salmon', box(10, 10, 100, 100, 10), box(17, 17, 86, 86, 6), .68, 60, 60],
+};
+export function burst(n, r1, r2, c = 60) { let d = ''; for (let i = 0; i < n * 2; i++) { const t = i / n * Math.PI, r = i % 2 ? r2 : r1; d += `${i ? 'L' : 'M'}${(c + r * Math.sin(t)).toFixed(1)} ${(c - r * Math.cos(t)).toFixed(1)}`; } return d + 'Z'; }
+SHAPES.run[1] = burst(18, 58, 49);
+
+const wrap = body => `<svg class="art" viewBox="0 0 120 120" aria-hidden="true">${body}</svg>`;
+const path = (d, fill, stroke, w) => `<path d="${d}" fill="${fill}"${stroke ? ` stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"` : ''}/>`;
+const turned = (o, s) => (o.turn ? `<g transform="rotate(${o.turn} 60 60)">${s}</g>` : s);
+const draw = (parts, col) => parts.map(p => (p.w ? path(p.d, 'none', col(p.c), p.w) : path(p.d, col(p.c)))).join('');
+const specks = Array.from({ length: 34 }, (_, i) => { const t = i * 2.4, r = 7 * Math.sqrt(i + 1); return `<circle cx="${(60 + r * Math.cos(t)).toFixed(1)}" cy="${(62 + r * Math.sin(t) * .8).toFixed(1)}" r="${[.7, 1.2, .5, .9][i % 4]}"/>`; }).join('');
+
+const cutout = k => {
+  const o = OBJECTS[k], col = c => (c === 'p' ? '#fff' : `var(--${c === 'n' ? 'ink' : o[c]})`);
+  const edge = o.parts.map(p => path(p.d, p.w ? 'none' : '#fff', '#fff', (p.w || 0) + 13)).join('');
+  return wrap(`<g transform="translate(7 7) scale(.883)">${turned(o, `<g opacity=".22" transform="translate(2 4)" style="filter:brightness(0)">${edge}</g>${edge}${draw(o.parts, col)}${o.lines ? path(o.lines, 'none', '#fff', 2.8) : ''}${o.ink ? path(o.ink, 'none', 'var(--orange)', 2.8) : ''}`)}</g>`);
+};
+const line = k => {
+  const o = OBJECTS[k];
+  return wrap(`<g transform="translate(4 4) scale(.933)">${turned(o, o.parts.map(p => (p.w ? path(p.d, 'none', 'var(--ink)', p.w + 1) + path(p.d, 'none', '#fff', p.w - 4) : path(p.d, p.c === 'b' ? 'var(--k,var(--rose))' : '#fff', 'var(--ink)', 3.2))).join('') + path(o.lines + (o.ink || ''), 'none', 'var(--ink)', 2.4))}</g>`);
+};
+const stamp = k => {
+  const o = OBJECTS[k], [c, outer, inner, s, x, y] = SHAPES[k];
+  const paper = `var(--${c})`, col = q => (q === 'p' || q === 'b' ? paper : 'var(--ink)');
+  const mark = o.parts.map(p => (p.w ? path(p.d, 'none', 'var(--ink)', p.w) : path(p.d, col(p.c), 'var(--ink)', 5))).join('') + path(o.lines, 'none', paper, 4) + (o.ink ? path(o.ink, 'none', 'var(--ink)', 3) : '');
+  return wrap(`<g transform="rotate(-5 60 60) translate(3 3) scale(.95)">${path(outer, '#fff', '#fff', 5)}${path(outer, paper)}${path(inner, 'none', 'var(--ink)', 2)}<g transform="translate(${x} ${y}) scale(${s}) translate(-60 -60)">${turned(o, mark)}</g><g fill="#fff" opacity=".75">${specks}</g></g>`);
+};
+const people = k => {
+  if (PEOPLE[k]) return wrap(`<g transform="translate(3 3) scale(.95)">${draw(PEOPLE[k], c => (c === 'n' ? 'var(--ink)' : 'var(--acc,var(--k,var(--orange)))'))}</g>`);
+  const o = OBJECTS[k]; // the two habits have no person, so they become flat paper shapes
+  return wrap(`<g transform="translate(4 4) scale(.933)">${draw(o.parts, c => (c === 'p' ? '#fff' : c === 'b' ? 'var(--acc,var(--k,var(--orange)))' : 'var(--ink)'))}</g>`);
+};
+export const STYLES = { cutout: ['Cut-outs', 'Colourful paper pieces with a snipped white edge', cutout], stamp: ['Stamps', 'Worn stickers and tickets, closest to your inspiration', stamp], line: ['Pen lines', 'Fine ink drawings with a touch of colour', line], people: ['Movers', 'Bold paper people doing each activity', people] };
+export const KINDS = ['strength', 'swim', 'run', 'bike', 'stairs', 'alcohol', 'junk'];
+export const art = (k, style) => (STYLES[style] || STYLES.cutout)[2](k);
+// Round sticker with a zigzag edge and an inner ring, used behind the streak numbers.
+export const sticker = c => `<svg class="burst" viewBox="0 0 120 120" aria-hidden="true">${path(burst(24, 58, 53), `var(--${c})`)}${path(ring(60, 60, 47), 'none', 'var(--ink)', 1.2)}<g fill="#fff" opacity=".6">${specks}</g></svg>`;
+// A slightly uneven outline, so prints look hand cut.
+export const torn = (seed, n = 12, amount = 1.1) => { let x = seed; const j = () => { x = (x * 16807) % 2147483647; return (x / 2147483647) * amount; }; const p = []; for (let i = 0; i < n; i++) p.push([i * 100 / n, j()]); for (let i = 0; i < n; i++) p.push([100 - j(), i * 100 / n]); for (let i = n; i > 0; i--) p.push([i * 100 / n, 100 - j()]); for (let i = n; i > 0; i--) p.push([j(), i * 100 / n]); return `polygon(${p.map(([a, b]) => `${a.toFixed(1)}% ${b.toFixed(1)}%`).join()})`; };
