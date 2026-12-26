@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../js/logic.js';
 import { addDays, today, weekStart, fmt } from '../js/dates.js';
-import { WORKOUTS, EXERCISES, defaultWeek, cardioTarget, SPORTS } from '../js/plan.js';
+import { WORKOUTS, EXERCISES, defaultWeek, cardioTarget, SPORTS, workoutMinutes } from '../js/plan.js';
 
 const mk = (o = {}) => ({ days: {}, sessions: {}, notes: {}, settings: {}, ...o });
 const days = (from, n, v) => Object.fromEntries(Array.from({ length: n }, (_, i) => [addDays(from, i), v]));
@@ -22,7 +22,14 @@ test('six different workouts use every exercise', () => {
   assert.equal(all.length, 6);
   assert.equal(new Set(all.map(a => [...a].sort().join())).size, 6);
   assert.deepEqual([...new Set(all.flat())].sort(), Object.keys(EXERCISES).sort());
-  assert.equal(Object.keys(EXERCISES).length, 19);
+  assert.equal(Object.keys(EXERCISES).length, 20);
+});
+test('every workout fits 30 to 45 minutes and keeps to one kind of equipment', () => {
+  const cable = ['latpull', 'row', 'facepull', 'fly', 'pallof', 'abduction', 'adduction', 'kneeraise'];
+  for (const n in WORKOUTS) {
+    const m = workoutMinutes(n); assert.ok(m >= 30 && m <= 45, `${n}: ${m}`);
+    for (const [ex] of WORKOUTS[n].items) assert.equal(cable.includes(ex), WORKOUTS[n].kit === 'cable', ex);
+  }
 });
 test('each week is 3 strength + 2 cardio and repeats fortnightly', () => {
   const w = n => defaultWeek(addDays('2027-01-03', 7 * n));

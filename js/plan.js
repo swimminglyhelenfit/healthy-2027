@@ -20,6 +20,7 @@ export const EXERCISES = {
   fly: { name: 'Cable fly', fields: ['weight', 'reps'] },
   triceps: { name: 'Lying tricep extension', fields: ['weight', 'reps'] },
   row: { name: 'Single arm cable row', fields: ['weight', 'reps'] },
+  latpull: { name: 'Lat pulldown', fields: ['weight', 'reps'] },
   facepull: { name: 'Cable face pull', fields: ['weight', 'reps'] },
   pallof: { name: 'Kneeling Pallof press', fields: ['weight', 'reps'] },
   kneeraise: { name: 'Ab knee raise', fields: ['reps'] },
@@ -27,15 +28,23 @@ export const EXERCISES = {
   oblique: { name: 'Weighted oblique crunch', fields: ['weight', 'reps'] },
 };
 
+// Grouped by equipment so there is little walking around. Workouts 2 and 5 are cables and machines, the rest free weights.
 // [exercise, sets, target, note]. A plain number target means reps.
 export const WORKOUTS = {
-  1: { focus: 'Heavy squat', items: [['squat', 4, 5], ['dbbench', 3, 8], ['row', 3, 10, 'each side'], ['abduction', 3, 15], ['calf', 3, 12], ['pallof', 3, 10, 'each side']] },
-  2: { focus: 'Heavy deadlift', items: [['deadlift', 4, 5], ['hkpress', 3, 8, 'each side'], ['facepull', 3, 15], ['adduction', 3, 15], ['kneeraise', 3, 12], ['carry', 3, '40 m']] },
-  3: { focus: 'Power and glutes', items: [['pushpress', 4, 5], ['hipthrust', 4, 8], ['lunge', 3, 10, 'each side'], ['row', 3, 10, 'each side'], ['triceps', 3, 12], ['plank', 3, '45 sec']] },
-  4: { focus: 'Press and squat', items: [['pushpress', 4, 5], ['squat', 3, 8], ['facepull', 3, 15], ['fly', 3, 12], ['calf', 3, 15], ['oblique', 3, 12, 'each side']] },
-  5: { focus: 'Deadlift and row', items: [['deadlift', 3, 6], ['dbbench', 4, 6], ['row', 3, 8, 'each side'], ['abduction', 3, 15], ['adduction', 3, 15], ['plank', 3, '60 sec']] },
-  6: { focus: 'Single leg and carry', items: [['hipthrust', 3, 10], ['lunge', 3, 12, 'each side'], ['hkpress', 3, 10, 'each side'], ['facepull', 3, 15], ['calf', 3, 15], ['carry', 4, '40 m']] },
+  1: { focus: 'Free weights: squat', kit: 'free', items: [['squat', 4, 5], ['dbbench', 3, 8], ['calf', 3, 12], ['plank', 2, '45 sec']] },
+  2: { focus: 'Cables and machines', kit: 'cable', items: [['latpull', 3, 10], ['row', 3, 10, 'each side'], ['fly', 2, 12], ['pallof', 2, 10, 'each side'], ['abduction', 3, 15]] },
+  3: { focus: 'Free weights: deadlift', kit: 'free', items: [['deadlift', 4, 5], ['hkpress', 3, 8, 'each side'], ['lunge', 3, 10, 'each side'], ['oblique', 2, 12, 'each side']] },
+  4: { focus: 'Free weights: press', kit: 'free', items: [['pushpress', 4, 5], ['squat', 3, 8], ['triceps', 3, 12], ['carry', 3, '40 m']] },
+  5: { focus: 'Cables and machines', kit: 'cable', items: [['latpull', 3, 8], ['row', 3, 8, 'each side'], ['facepull', 2, 15], ['adduction', 3, 15], ['kneeraise', 2, 12]] },
+  6: { focus: 'Free weights: hips', kit: 'free', items: [['deadlift', 3, 6], ['dbbench', 3, 6], ['hipthrust', 3, 10], ['plank', 2, '60 sec']] },
 };
+
+// Estimated minutes: 5 to warm up, 2 of rest between sets, plus the lifting itself.
+export function workoutMinutes(n) {
+  let sets = 0, secs = 0;
+  for (const [, count, target, each] of WORKOUTS[n].items) { sets += count; secs += count * (/sec/.test(target) ? parseInt(target) : each ? 75 : 45); }
+  return Math.round(5 + (sets - 1) * 2 + secs / 60);
+}
 
 export const SPORTS = {
   run: { name: 'Run', unit: 'km' },

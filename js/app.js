@@ -1,5 +1,5 @@
 import { addDays, diff, dow, fmt, today, weekStart } from './dates.js';
-import { EXERCISES, PLACEHOLDER_RACE, PLAN_START, SPORTS, WORKOUTS, cardioTarget } from './plan.js';
+import { EXERCISES, PLACEHOLDER_RACE, PLAN_START, SPORTS, WORKOUTS, cardioTarget, workoutMinutes } from './plan.js';
 import * as L from './logic.js';
 import * as store from './store.js';
 import { art, badge } from './art.js';
@@ -42,7 +42,7 @@ const checkin = date => Object.entries(L.HABITS).map(([h, name]) => {
 }).join('');
 const chip = (s, mini) => {
   const done = L.isDone(s), k = kindOf(s), pic = art[k]('ink', done ? COLOUR[k] : 'white');
-  const sub = s.type === 'strength' ? WORKOUTS[s.what].focus : cardioTarget(s.what, s.date, race()).text;
+  const sub = s.type === 'strength' ? `${WORKOUTS[s.what].focus}, ${workoutMinutes(s.what)} min` : cardioTarget(s.what, s.date, race()).text;
   const at = `data-act="open" data-id="${s.id}" style="--k:var(--${COLOUR[k]})"`;
   if (mini) return `<button class="chip ${done ? 'done' : ''}" ${at} aria-label="${label(s)}${done ? ', done' : ''}">${pic}</button>`;
   return `<button class="chip ${done ? 'done' : ''}" ${at}>${pic}<span><b>${label(s)}</b><span class="small">${done ? 'Done' : sub}</span></span><span class="grip" aria-hidden="true"><svg width="14" height="22" fill="currentColor"><circle cx="3" cy="4" r="2"/><circle cx="11" cy="4" r="2"/><circle cx="3" cy="11" r="2"/><circle cx="11" cy="11" r="2"/><circle cx="3" cy="18" r="2"/><circle cx="11" cy="18" r="2"/></svg></span></button>`;
@@ -55,7 +55,7 @@ function todayPage() {
   const gear = `<a class="gear" href="#options" aria-label="Settings" style="color:inherit"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></a>`;
   const top = `<div class="row"><span>${fmt(t)}</span>${gear}</div>`;
   const days = diff(t, race());
-  const main = s ? `<h1>${label(s)}</h1><p>${s.type === 'strength' ? WORKOUTS[s.what].focus + `, ${WORKOUTS[s.what].items.length} exercises` : cardioTarget(s.what, t, race()).text}</p>${art[kindOf(s)](s.type === 'strength' ? 'orange' : 'white', s.type === 'strength' ? 'white' : 'dark')}<button class="btn" data-act="open" data-id="${s.id}">${L.isDone(s) ? 'View workout' : 'Start workout'}</button>`
+  const main = s ? `<h1>${label(s)}</h1><p>${s.type === 'strength' ? WORKOUTS[s.what].focus + `, about ${workoutMinutes(s.what)} min` : cardioTarget(s.what, t, race()).text}</p>${art[kindOf(s)](s.type === 'strength' ? 'orange' : 'white', s.type === 'strength' ? 'white' : 'dark')}<button class="btn" data-act="open" data-id="${s.id}">${L.isDone(s) ? 'View workout' : 'Start workout'}</button>`
     : `<h1>${t < PLAN_START && !next ? 'almost time' : 'rest day'}</h1><p>${next ? `Next up: ${label(next)} on ${fmt(next.date)}` : 'Nothing planned for the next three weeks'}</p>${art.swim('rose', 'dark')}<a class="btn" href="#calendar">Open calendar</a>`;
   return hero('dark', `<div class="today">${top}${main}</div>`) + `<section class="pad"><h2>today's check-in</h2><div>${checkin(t)}</div></section>
     ${list.length > 1 ? `<section class="pad"><h2>also today</h2>${list.filter(x => x !== s).map(x => chip(x)).join('')}</section>` : ''}
@@ -105,7 +105,7 @@ function sessionPage(id) {
   const head = hero(c, `<a class="small" href="#${ui.from || 'today'}" style="color:inherit;display:inline-block;padding:10px 0">&larr; Back</a><h1>${label(s)}</h1><p>${strong ? WORKOUTS[s.what].focus : goal.text}</p>${art[k](strong ? 'orange' : pale ? 'ink' : 'white', strong ? 'white' : c)}`, pale);
   const date = `<label for="s-date">Day<input type="date" id="s-date" data-date-for="${s.id}" value="${s.date}" required></label>`;
   let body;
-  if (strong) body = `${date}<p class="small">Rest 2 to 3 min between heavy sets and about 1 min between the rest. Everything saves as you type.</p>${WORKOUTS[s.what].items.map(i => exerciseBlock(s, i)).join('')}`;
+  if (strong) body = `${date}<p class="small">About ${workoutMinutes(s.what)} min, with a 5 min warm-up and 2 min rest between sets. Everything saves as you type.</p>${WORKOUTS[s.what].items.map(i => exerciseBlock(s, i)).join('')}`;
   else {
     const past = Object.values(db.sessions).filter(x => !x.deleted && x.type === 'cardio' && x.what === s.what && x.id !== s.id && x.date <= s.date && L.isDone(x)).sort((a, b) => b.date.localeCompare(a.date))[0];
     body = `<div class="pick" role="group" aria-label="Type of cardio">${Object.entries(SPORTS).map(([x, { name }]) => `<button data-act="sport" data-v="${x}" aria-pressed="${x === s.what}">${art[x](x === 'stairs' ? 'dark' : COLOUR[x])}${name}</button>`).join('')}</div>${date}<p class="tip"><b>${goal.text}.</b> ${goal.tip}</p>
