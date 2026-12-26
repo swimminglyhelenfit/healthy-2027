@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../js/logic.js';
 import { addDays, today, weekStart, fmt } from '../js/dates.js';
-import { WORKOUTS, EXERCISES, defaultWeek, cardioTarget, SPORTS, workoutMinutes, SUPERSETS } from '../js/plan.js';
+import { WORKOUTS, EXERCISES, defaultWeek, cardioTarget, SPORTS, workoutMinutes, SUPERSETS, PLAN_START } from '../js/plan.js';
 
 const mk = (o = {}) => ({ days: {}, sessions: {}, notes: {}, settings: {}, ...o });
 const days = (from, n, v) => Object.fromEntries(Array.from({ length: n }, (_, i) => [addDays(from, i), v]));
@@ -41,11 +41,13 @@ test('hip abduction and adduction are always a back to back pair', () => {
   assert.equal(seen, 2);
 });
 test('each week is 3 strength + 2 cardio and repeats fortnightly', () => {
-  const w = n => defaultWeek(addDays('2027-01-03', 7 * n));
+  const w = n => defaultWeek(addDays(PLAN_START, 7 * n));
   const st = n => w(n).filter(s => s.type === 'strength').map(s => s.what);
   assert.deepEqual(st(0), [1, 2, 3]); assert.deepEqual(st(1), [4, 5, 6]); assert.deepEqual(st(2), [1, 2, 3]);
   for (let n = 0; n < 12; n++) assert.equal(w(n).filter(s => s.type === 'cardio').length, 2);
-  assert.deepEqual(defaultWeek('2026-12-27'), []);
+  assert.deepEqual(defaultWeek('2026-12-20'), []);
+  assert.equal(weekStart(PLAN_START), PLAN_START);
+  assert.deepEqual([w(0)[0].date, w(0)[0].what], ['2026-12-28', 1]);
 });
 test('streak: unlogged today does not break it, a slip or gap does', () => {
   const db = mk({ days: days('2027-01-01', 5, { alcohol: true }) });
@@ -101,22 +103,22 @@ test('weekly report', () => {
   assert.equal(L.weeklyReport(mk(), '2027-02-07', '2027-02-14').done, 0);
 });
 test('full training weeks: streak, extras, gaps and the week in progress', () => {
-  const week = (n, skip = -1) => defaultWeek(addDays('2027-01-03', 7 * n)).filter((_, i) => i !== skip).map(s => ({ ...s, done: true }));
+  const week = (n, skip = -1) => defaultWeek(addDays('2026-12-27', 7 * n)).filter((_, i) => i !== skip).map(s => ({ ...s, done: true }));
   const db = mk({ sessions: S(...week(0), ...week(1, 1), ...week(2), ...week(3), ...week(4, 0)) });
-  let r = L.weekStreak(db, '2027-01-31', true);
+  let r = L.weekStreak(db, '2027-01-24', true);
   assert.deepEqual([r.streak, r.best, r.good, r.total, r.pct, r.now.done], [2, 2, 3, 4, 75, 4]);
-  assert.equal(L.weekStreak(db, '2027-01-31', false).streak, 0);
+  assert.equal(L.weekStreak(db, '2027-01-24', false).streak, 0);
   // an extra cardio does not stand in for a missed strength session, an extra strength does count
-  db.sessions.a = { id: 'a', date: '2027-02-01', type: 'cardio', what: 'stairs', done: true };
-  assert.equal(L.weekStreak(db, '2027-01-31', true).streak, 2);
-  db.sessions.b = { id: 'b', date: '2027-02-06', type: 'strength', what: 2, done: true };
-  assert.equal(L.weekStreak(db, '2027-01-31', true).streak, 3);
+  db.sessions.a = { id: 'a', date: '2027-01-25', type: 'cardio', what: 'stairs', done: true };
+  assert.equal(L.weekStreak(db, '2027-01-24', true).streak, 2);
+  db.sessions.b = { id: 'b', date: '2027-01-30', type: 'strength', what: 2, done: true };
+  assert.equal(L.weekStreak(db, '2027-01-24', true).streak, 3);
   assert.equal(L.weekStreak(mk(), '2026-12-20', true).pct, null);
-  assert.equal(L.weeklyReport(db, '2027-01-10', '2027-02-06').weeks.streak, 0);
-  assert.equal(L.weeklyReport(db, '2027-01-17', '2027-02-06').weeks.streak, 1);
+  assert.equal(L.weeklyReport(db, '2027-01-03', '2027-01-30').weeks.streak, 0);
+  assert.equal(L.weeklyReport(db, '2027-01-10', '2027-01-30').weeks.streak, 1);
 });
 test('cardio targets build then taper', () => {
-  assert.equal(cardioTarget('run', '2027-01-09').text, '3 km');
+  assert.equal(cardioTarget('run', '2027-01-02').text, '3 km');
   assert.equal(cardioTarget('swim', '2027-05-01').text, '1000 m');
   assert.equal(cardioTarget('bike', '2027-05-10').text, '15 km');
   for (const s in SPORTS) for (let d = '2027-01-03'; d < '2027-12-31'; d = addDays(d, 9)) assert.ok(!/NaN|undefined|\.\d{3}/.test(JSON.stringify(cardioTarget(s, d))));
